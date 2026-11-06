@@ -1,0 +1,56 @@
+---
+// Slider de comparação acessível: arrastar com mouse/toque ou usar as setas do teclado.
+const { antes, depois, alt, procedimento, ficha } = Astro.props;
+---
+<figure class="ad" data-procedimento={procedimento}>
+  <div class="ad__palco" style="--pos: 50%">
+    <img src={antes} alt={`Antes: ${alt}`} width="800" height="800" loading="lazy" decoding="async" />
+    <img class="ad__depois" src={depois} alt={`Depois: ${alt}`} width="800" height="800" loading="lazy" decoding="async" />
+    <span class="ad__rot ad__rot--a" aria-hidden="true">Antes</span>
+    <span class="ad__rot ad__rot--d" aria-hidden="true">Depois</span>
+    <span class="ad__linha" aria-hidden="true"><span class="ad__pega"></span></span>
+    <input class="ad__range" type="range" min="0" max="100" value="50" aria-label={`Comparar antes e depois: ${alt}`} />
+  </div>
+  <figcaption>
+    <strong>{ficha.titulo}</strong>
+    <dl>
+      <div><dt>Indicação</dt><dd>{ficha.indicacao}</dd></div>
+      <div><dt>Sessões</dt><dd>{ficha.sessoes}</dd></div>
+      <div><dt>Intervalo entre as fotos</dt><dd>{ficha.intervalo}</dd></div>
+      <div><dt>Possíveis intercorrências</dt><dd>{ficha.intercorrencias}</dd></div>
+    </dl>
+    <small>Imagem publicada com autorização da paciente. Resultados podem variar de pessoa para pessoa.</small>
+  </figcaption>
+</figure>
+
+<style>
+  .ad { margin: 0; background: var(--creme); border-radius: var(--raio); overflow: hidden; display: flex; flex-direction: column; }
+  .ad__palco { position: relative; aspect-ratio: 1; overflow: hidden; touch-action: pan-y; }
+  .ad__palco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ad__depois { clip-path: inset(0 0 0 var(--pos)); }
+  .ad__rot { position: absolute; top: 14px; font-size: .7rem; font-weight: 600; letter-spacing: .15em; text-transform: uppercase;
+             background: var(--creme); color: var(--tinta); padding: .3em .8em; border-radius: 999px; pointer-events: none; }
+  .ad__rot--a { left: 14px; } .ad__rot--d { right: 14px; }
+  .ad__linha { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; background: var(--creme); transform: translateX(-1px); pointer-events: none; }
+  .ad__pega { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%;
+              background: var(--creme); box-shadow: 0 4px 16px rgb(74 51 48 / .25); }
+  .ad__pega::before { content: '‹ ›'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--rose-escuro); font-weight: 600; letter-spacing: .1em; }
+  .ad__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .ad[hidden] { display: none; }
+  .ad__palco:has(.ad__range:focus-visible) { outline: 3px solid var(--rose-escuro); outline-offset: -3px; }
+
+  figcaption { padding: 1.2rem 1.3rem 1.4rem; font-size: .85rem; }
+  figcaption strong { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; display: block; margin-bottom: .6rem; }
+  dl { margin: 0 0 .8rem; display: grid; gap: .35rem; }
+  dl div { display: grid; grid-template-columns: 9.5em 1fr; gap: .5rem; }
+  dt { font-weight: 600; color: var(--rose-escuro); }
+  dd { margin: 0; }
+  small { display: block; font-size: .75rem; color: var(--rose-escuro); border-top: 1px solid var(--cinza); padding-top: .7rem; }
+</style>
+
+<script>
+  document.querySelectorAll('.ad__palco').forEach((palco) => {
+    const r = palco.querySelector('.ad__range');
+    r?.addEventListener('input', () => palco.style.setProperty('--pos', r.value + '%'));
+  });
+</script>

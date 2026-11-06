@@ -1,0 +1,254 @@
+---
+import Base from '../layouts/Base.astro';
+import AntesDepois from '../components/AntesDepois.astro';
+import { site, waLink, procedimentos, faq } from '../data/site.js';
+
+const casos = [
+  {
+    procedimento: 'eletrocauterizacao-ceratose-seborreica',
+    antes: '/img/caso1-antes.svg', depois: '/img/caso1-depois.svg',
+    alt: 'ceratose seborreica na região [PREENCHER] tratada com eletrocauterização',
+    ficha: { titulo: 'Eletrocauterização de ceratose seborreica', indicacao: '[PREENCHER]', sessoes: '[PREENCHER]', intervalo: '[PREENCHER: ex. 30 dias]', intercorrencias: 'Vermelhidão ou mancha temporária na área tratada; raramente, cicatriz.' },
+  },
+  {
+    procedimento: 'eletrocauterizacao-ceratose-seborreica',
+    antes: '/img/caso2-antes.svg', depois: '/img/caso2-depois.svg',
+    alt: 'múltiplas ceratoses seborreicas [PREENCHER região]',
+    ficha: { titulo: 'Eletrocauterização de ceratose seborreica', indicacao: '[PREENCHER]', sessoes: '[PREENCHER]', intervalo: '[PREENCHER]', intercorrencias: '[PREENCHER]' },
+  },
+  {
+    procedimento: 'procedimento-2',
+    antes: '/img/caso3-antes.svg', depois: '/img/caso3-depois.svg',
+    alt: '[PREENCHER: descrição do caso]',
+    ficha: { titulo: '[PREENCHER: Procedimento 2]', indicacao: '[PREENCHER]', sessoes: '[PREENCHER]', intervalo: '[PREENCHER]', intercorrencias: '[PREENCHER]' },
+  },
+];
+const filtros = procedimentos.filter((p) => casos.some((c) => c.procedimento === p.slug));
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.p, acceptedAnswer: { '@type': 'Answer', text: f.r } })),
+};
+---
+<Base schema={faqSchema}>
+  <!-- HERO -->
+  <section class="hero">
+    <svg class="blob blob--hero" viewBox="0 0 600 600" aria-hidden="true"><path d="M421 72c62 39 120 104 117 177-3 74-66 156-136 214-70 57-147 90-215 66-69-24-129-104-139-185-10-82 30-165 92-216 61-50 145-67 210-56 25 4 49 11 71 0z" /></svg>
+    <div class="wrap hero__grid">
+      <div class="hero__txt">
+        <span class="eyebrow">{site.titulo} · {site.cidade}</span>
+        <h1>Cuidar da pele começa por <em>entender</em> o que ela está mostrando.</h1>
+        <p class="lead">Avaliação médica atenta e procedimentos para lesões e estética da pele, com acolhimento do primeiro contato até o pós-tratamento.</p>
+        <div class="hero__ctas">
+          <a class="btn btn--primario" href={waLink()} target="_blank" rel="noopener">Agendar avaliação</a>
+          <a class="btn btn--secundario" href="#procedimentos">Conhecer os procedimentos</a>
+        </div>
+        <p class="hero__nota">Toda lesão deve passar por avaliação médica antes do tratamento.</p>
+      </div>
+      <div class="hero__foto">
+        <img src="/img/doutora.svg" alt="Dra. Fabiane Leal no consultório" width="800" height="1000" fetchpriority="high" />
+        <span class="selo"><strong>{site.crm}</strong><br />{site.rqe}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROCEDIMENTOS -->
+  <section id="procedimentos" class="secao">
+    <div class="wrap">
+      <div class="centro">
+        <span class="eyebrow">Procedimentos</span>
+        <h2>Cada tratamento começa com um diagnóstico</h2>
+        <p class="lead">Conheça como cada procedimento é feito, para quem é indicado e como é a recuperação.</p>
+      </div>
+      <ul class="cards">
+        {procedimentos.map((p, i) => (
+          <li class="card">
+            <span class="card__num" aria-hidden="true">0{i + 1}</span>
+            <h3>{p.nome}</h3>
+            <p>{p.resumo}</p>
+            <a href={`/procedimentos/${p.slug}/`} class="card__link">Saiba mais<span class="sr-only"> sobre {p.nome}</span> →</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- RESULTADOS -->
+  <section id="resultados" class="secao secao--rose">
+    <div class="wrap">
+      <div class="centro">
+        <span class="eyebrow">Resultados</span>
+        <h2>Casos reais, com finalidade educativa</h2>
+        <p class="lead">Arraste a linha para comparar. Cada caso mostra a indicação, o número de sessões e as possíveis intercorrências.</p>
+      </div>
+      <div class="filtros" role="group" aria-label="Filtrar resultados por procedimento">
+        <button type="button" aria-pressed="true" data-filtro="todos">Todos</button>
+        {filtros.map((p) => <button type="button" aria-pressed="false" data-filtro={p.slug}>{p.nome}</button>)}
+      </div>
+      <div class="galeria">
+        {casos.map((c) => <AntesDepois {...c} />)}
+      </div>
+      <p class="aviso">Resultados podem variar de pessoa para pessoa. Todas as imagens são publicadas com autorização das pacientes e sem identificá-las.</p>
+    </div>
+  </section>
+
+  <!-- SOBRE -->
+  <section id="sobre" class="secao">
+    <svg class="blob blob--sobre" viewBox="0 0 600 600" aria-hidden="true"><path d="M455 98c58 52 89 136 74 213-15 78-76 149-151 182-76 33-166 28-226-14-61-42-92-121-82-196 10-74 61-145 129-187 68-41 152-54 256 2z" /></svg>
+    <div class="wrap sobre">
+      <div class="sobre__foto"><img src="/img/sobre.svg" alt="Dra. Fabiane Leal atendendo uma paciente" width="800" height="1000" loading="lazy" decoding="async" /></div>
+      <div>
+        <span class="eyebrow">Sobre a doutora</span>
+        <h2>{site.nome}</h2>
+        <p class="lead"><span class="preencher">[PREENCHER: parágrafo de apresentação com a abordagem da Dra. Fabiane, no tom dos posts do Instagram]</span></p>
+        <ul class="formacao">
+          <li><strong>Formação:</strong> <span class="preencher">[PREENCHER: graduação em Medicina — instituição, ano]</span></li>
+          <li><strong>Especialização:</strong> <span class="preencher">[PREENCHER: residência/título — instituição]</span></li>
+          <li><strong>Registro:</strong> {site.crm} · {site.rqe}</li>
+        </ul>
+        <a class="btn btn--secundario" href="/sobre/">Conhecer a trajetória</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEPOIMENTOS -->
+  <section class="secao secao--cinza">
+    <div class="wrap">
+      <div class="centro">
+        <span class="eyebrow">Depoimentos</span>
+        <h2>O que dizem as pacientes</h2>
+      </div>
+      <ul class="depo">
+        {[1, 2, 3].map((n) => (
+          <li>
+            <blockquote><p>“<span class="preencher">[PREENCHER: depoimento real {n}, copiado do Google ou do Instagram, com autorização]</span>”</p></blockquote>
+            <p class="depo__autor">— Nome abreviado · avaliação no Google</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="duvidas" class="secao">
+    <div class="wrap faq">
+      <div>
+        <span class="eyebrow">Dúvidas frequentes</span>
+        <h2>Antes de agendar</h2>
+        <p>Não encontrou sua dúvida? Fale com a equipe pelo WhatsApp.</p>
+        <a class="btn btn--secundario" href={waLink('Olá! Tenho uma dúvida antes de agendar.')} target="_blank" rel="noopener">Enviar uma dúvida</a>
+      </div>
+      <div>
+        {faq.map((f) => (
+          <details>
+            <summary>{f.p}</summary>
+            <p>{f.r}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTATO -->
+  <section id="contato" class="secao secao--rose">
+    <div class="wrap contato">
+      <div>
+        <span class="eyebrow">Contato</span>
+        <h2>Agende sua avaliação</h2>
+        <p class="lead">O primeiro passo é uma consulta para examinar a pele e conversar sobre o que você deseja tratar.</p>
+        <dl class="contato__dados">
+          <div><dt>Endereço</dt><dd>{site.endereco}<br />{site.cidade} – {site.uf}</dd></div>
+          <div><dt>Horários</dt><dd>{site.horarios.map((h) => <>{h.dias}: {h.horas}<br /></>)}</dd></div>
+          <div><dt>Telefone</dt><dd>{site.telefone}</dd></div>
+          <div><dt>Instagram</dt><dd><a href={site.instagram} target="_blank" rel="noopener">@drafabianeleal</a></dd></div>
+        </dl>
+        <a class="btn btn--primario" href={waLink()} target="_blank" rel="noopener">Agendar pelo WhatsApp</a>
+      </div>
+      <div class="mapa">
+        {site.mapaEmbed
+          ? <iframe src={site.mapaEmbed} title="Mapa do consultório" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          : <p class="mapa__ph">Mapa do Google<br /><span class="preencher">[PREENCHER: link de incorporação]</span></p>}
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .blob { position: absolute; z-index: 0; pointer-events: none; }
+  .blob path { fill: var(--rose); opacity: .45; }
+  .hero { position: relative; overflow: hidden; padding: clamp(40px, 7vw, 96px) 0 clamp(64px, 9vw, 120px); }
+  .blob--hero { width: min(780px, 120vw); right: -22%; top: -10%; }
+  .hero__grid { position: relative; z-index: 1; display: grid; gap: 3rem; align-items: center; }
+  .hero h1 em { font-style: italic; color: var(--rose-escuro); }
+  .hero__ctas { display: flex; flex-wrap: wrap; gap: .8rem; margin: 2rem 0 1.2rem; }
+  .hero__nota { font-size: .82rem; color: var(--rose-escuro); }
+  .hero__foto { position: relative; justify-self: center; width: min(100%, 440px); }
+  .hero__foto img { border-radius: 48% 52% 44% 56% / 40% 42% 58% 60%; aspect-ratio: 4/5; object-fit: cover; }
+  .selo { position: absolute; left: -4%; bottom: 8%; background: var(--creme); padding: .8rem 1.1rem; border-radius: 18px;
+          font-size: .75rem; line-height: 1.4; box-shadow: 0 12px 30px -12px rgb(74 51 48 / .35); }
+
+  .cards { list-style: none; padding: 0; margin: 3rem 0 0; display: grid; gap: 1.2rem; }
+  .card { background: var(--rose-claro); border-radius: var(--raio); padding: 2rem 1.6rem; display: flex; flex-direction: column; transition: transform .25s; }
+  .card:hover { transform: translateY(-4px); }
+  .card__num { font-family: var(--serif); font-size: 2rem; color: var(--rose-escuro); line-height: 1; margin-bottom: 1rem; }
+  .card p { flex: 1; font-size: .93rem; }
+  .card__link { font-weight: 600; text-decoration: none; }
+
+  .filtros { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 2.5rem 0 2rem; }
+  .filtros button { min-height: 44px; padding: .5em 1.2em; border-radius: 999px; border: 1.5px solid var(--rose-escuro);
+                    background: transparent; color: var(--tinta); font: 500 .88rem var(--sans); cursor: pointer; }
+  .filtros button[aria-pressed='true'] { background: var(--rose-escuro); color: var(--creme); }
+  .galeria { display: grid; gap: 1.5rem; }
+  .aviso { text-align: center; font-size: .85rem; margin-top: 2rem; }
+
+  .sobre { position: relative; z-index: 1; display: grid; gap: 3rem; align-items: center; }
+  .blob--sobre { width: min(560px, 100vw); left: -18%; top: 10%; }
+  .sobre__foto img { border-radius: 200px 200px var(--raio) var(--raio); aspect-ratio: 4/5; object-fit: cover; width: min(100%, 440px); margin-inline: auto; }
+  .formacao { list-style: none; padding: 0; margin: 1.5rem 0 2rem; display: grid; gap: .7rem; font-size: .95rem; }
+
+  .depo { list-style: none; padding: 0; margin: 3rem 0 0; display: grid; gap: 1.2rem; }
+  .depo li { background: var(--creme); border-radius: var(--raio); padding: 2rem 1.6rem; }
+  .depo blockquote { margin: 0; font-family: var(--serif); font-size: 1.1rem; }
+  .depo__autor { font-size: .82rem; color: var(--rose-escuro); margin: 0; }
+
+  .faq { display: grid; gap: 2.5rem; }
+  details { border-bottom: 1px solid var(--rose); }
+  summary { cursor: pointer; list-style: none; padding: 1.2rem 2.5rem 1.2rem 0; font-weight: 600; position: relative; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); font-family: var(--serif); font-size: 1.6rem; color: var(--rose-escuro); transition: transform .2s; }
+  details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+  details p { padding-bottom: 1.2rem; font-size: .95rem; }
+
+  .contato { display: grid; gap: 2.5rem; }
+  .contato__dados { display: grid; gap: 1rem; margin: 1.5rem 0 2rem; }
+  .contato__dados dt { font-weight: 600; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; }
+  .contato__dados dd { margin: 0; }
+  .mapa { border-radius: var(--raio); overflow: hidden; min-height: 320px; background: var(--cinza); display: grid; }
+  .mapa iframe { border: 0; width: 100%; height: 100%; min-height: 320px; }
+  .mapa__ph { margin: auto; text-align: center; }
+
+  @media (min-width: 700px) {
+    .cards, .depo { grid-template-columns: repeat(2, 1fr); }
+    .galeria { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 960px) {
+    .hero__grid { grid-template-columns: 1.15fr .85fr; }
+    .cards { grid-template-columns: repeat(4, 1fr); }
+    .galeria, .depo { grid-template-columns: repeat(3, 1fr); }
+    .sobre { grid-template-columns: .9fr 1.1fr; }
+    .faq { grid-template-columns: .8fr 1.2fr; gap: 4rem; }
+    .contato { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  }
+</style>
+
+<script>
+  const botoes = document.querySelectorAll<HTMLButtonElement>('.filtros button');
+  botoes.forEach((b) => b.addEventListener('click', () => {
+    const f = b.dataset.filtro;
+    botoes.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll<HTMLElement>('.galeria .ad').forEach((el) => {
+      el.hidden = f !== 'todos' && el.dataset.procedimento !== f;
+    });
+  }));
+</script>

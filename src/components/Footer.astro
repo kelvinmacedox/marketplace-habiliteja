@@ -1,0 +1,33 @@
+---
+import { site } from '../data/site.js';
+const ano = new Date().getFullYear();
+---
+<footer class="rodape">
+  <div class="wrap rodape__grid">
+    <div>
+      <p class="rodape__nome">{site.nome}</p>
+      <p>{site.titulo} · {site.crm} · {site.rqe}</p>
+      <p class="rodape__resp">Responsável técnica: {site.nome} · {site.crm}</p>
+    </div>
+    <div>
+      <p><strong>Endereço</strong><br />{site.endereco}<br />{site.cidade} – {site.uf} · {site.cep}</p>
+    </div>
+    <div>
+      <p><strong>Contato</strong><br />{site.telefone}<br /><a href={site.instagram} target="_blank" rel="noopener">Instagram @drafabianeleal</a></p>
+    </div>
+  </div>
+  <div class="wrap rodape__aviso">
+    <p>As informações deste site têm caráter educativo e não substituem a consulta. Toda lesão deve passar por avaliação médica antes de qualquer tratamento. Resultados podem variar de pessoa para pessoa.</p>
+    <p>© {ano} {site.nome}. Todos os direitos reservados.</p>
+  </div>
+</footer>
+<style>
+  .rodape { background: var(--tinta); color: var(--creme); padding: 64px 0 96px; font-size: .9rem; }
+  .rodape a { color: var(--creme); }
+  .rodape strong { font-weight: 600; letter-spacing: .04em; }
+  .rodape__grid { display: grid; gap: 2rem; }
+  .rodape__nome { font-family: var(--serif); font-size: 1.6rem; margin-bottom: .4rem; }
+  .rodape__resp { opacity: .9; }
+  .rodape__aviso { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid color-mix(in srgb, var(--rose) 40%, transparent); font-size: .8rem; }
+  @media (min-width: 760px) { .rodape__grid { grid-template-columns: 1.4fr 1fr 1fr; } }
+</style>
