@@ -76,6 +76,23 @@ O benchmark internacional não serve de molde direto em alguns pontos:
 | Blog com as legendas do Instagram | 5, 8 |
 | Página e schema com endereço, mapa e horários (SEO local) | 2, 3 |
 
+## Rodada 2 — referências de design premiado (pedido: "menos claro")
+
+| Referência | O que tem de relevante | Fonte |
+|---|---|---|
+| Rafaela Salvato Clínica Dermatológica (Brasil) | Site de dermatologia avaliado no Awwwards; seções "Brand Statement" e "Brand Scroll" (frase de posicionamento grande, tipografia como protagonista) | https://www.awwwards.com/sites/rafaela-salvato-clinica-dermatologica |
+| Likha Aesthetic (WONDR) | Prêmio Awwwards Mobile Excellence; equilíbrio entre "medicina" e "beleza" | https://www.casestudies.com/company/wondr/case-study/likha-aesthetic-wins-3-awards-with-wondr |
+| Upkeep Med Spa, Lumiere, La Jolla Plastic Surgery & Dermatology | Visual editorial; hero estático para dar destaque à galeria | https://www.onthemap.com/med-spa-web-design-company/ |
+| Listas 2026 de med spa | Hierarquia visual forte, mobile first, prova visual (antes e depois), agendamento simples | https://workee.net/blog/best-medspa-websites |
+
+Mudanças aplicadas na home (v2):
+- **Hero escuro** (#4A3330, derivado do rosé) com título creme e destaque em rosé: dá peso e sofisticação logo na primeira tela.
+- **Faixa de pilares em rosé cheio** logo abaixo do hero, como "brand statement" (sem promessas de resultado).
+- **Ritmo de seções alternando** escuro / creme / rosé / cinza, em vez de tudo claro.
+- **Galeria em fundo escuro**, que faz as fotos se destacarem.
+- **Cabeçalhos editoriais** (título à esquerda, texto à direita) e linhas finas no lugar de caixas.
+- Contraste conferido: creme sobre o escuro 9,97:1; rosé sobre o escuro 6,34:1; escuro sobre o rosé 6,34:1 (todos acima do AA).
+
 ## Fontes consultadas
 
 - Westlake Dermatology — galeria de antes e depois: https://www.westlakedermatology.com/before-and-after-photo-gallery/

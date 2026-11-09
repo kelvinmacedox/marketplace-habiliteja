@@ -22,27 +22,27 @@ const links = [
       <ul>
         {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
       </ul>
-      <a class="btn btn--primario menu__cta" href={waLink()} target="_blank" rel="noopener">Agendar avaliação</a>
+      <a class="btn btn--claro menu__cta" href={waLink()} target="_blank" rel="noopener">Agendar avaliação</a>
     </nav>
   </div>
 </header>
 
 <style>
-  .topo { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--creme) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid color-mix(in srgb, var(--rose) 45%, transparent); }
+  .topo { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--tinta) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--linha-clara); }
   .topo__in { display: flex; align-items: center; justify-content: space-between; min-height: 72px; gap: 1rem; }
   .marca { text-decoration: none; display: flex; flex-direction: column; line-height: 1.2; }
-  .marca__nome { font-family: var(--serif); font-size: 1.35rem; color: var(--tinta); }
-  .marca__sub { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--rose-escuro); }
+  .marca__nome { font-family: var(--serif); font-size: 1.35rem; color: var(--creme); }
+  .marca__sub { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--rose); }
 
   .menu-btn { display: grid; gap: 6px; place-content: center; width: 48px; height: 48px; background: none; border: 0; cursor: pointer; }
-  .menu-btn span[aria-hidden] { display: block; width: 24px; height: 2px; background: var(--tinta); transition: transform .25s; }
+  .menu-btn span[aria-hidden] { display: block; width: 24px; height: 2px; background: var(--creme); transition: transform .25s; }
   .menu-btn[aria-expanded='true'] span[aria-hidden]:first-of-type { transform: translateY(4px) rotate(45deg); }
   .menu-btn[aria-expanded='true'] span[aria-hidden]:last-of-type { transform: translateY(-4px) rotate(-45deg); }
 
-  .menu { position: absolute; inset: 100% 0 auto; background: var(--creme); padding: 1rem var(--gutter) 1.5rem; border-bottom: 1px solid var(--rose); display: none; }
+  .menu { position: absolute; inset: 100% 0 auto; background: var(--tinta); padding: 1rem var(--gutter) 1.5rem; border-bottom: 1px solid var(--linha-clara); display: none; }
   .menu.aberto { display: block; }
   .menu ul { list-style: none; margin: 0 0 1rem; padding: 0; }
-  .menu li a { display: block; padding: .8rem 0; text-decoration: none; color: var(--tinta); font-weight: 500; border-bottom: 1px solid var(--cinza); }
+  .menu li a { display: block; padding: .8rem 0; text-decoration: none; color: var(--creme); font-weight: 500; border-bottom: 1px solid var(--linha-clara); }
   .menu__cta { width: 100%; }
 
   @media (min-width: 960px) {
@@ -50,7 +50,7 @@ const links = [
     .menu { position: static; display: flex; align-items: center; gap: 2rem; padding: 0; border: 0; background: none; }
     .menu ul { display: flex; gap: 1.8rem; margin: 0; }
     .menu li a { border: 0; padding: .4rem 0; font-size: .92rem; }
-    .menu li a:hover { color: var(--rose-escuro); }
+    .menu li a:hover { color: var(--rose); }
     .menu__cta { width: auto; }
   }
 </style>

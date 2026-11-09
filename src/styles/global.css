@@ -73,3 +73,22 @@ p { margin: 0 0 1em; }
 .preencher { background: var(--rose); color: var(--tinta); padding: 0 .3em; border-radius: 4px; font-weight: 600; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ===== v2: mais contraste — seções escuras e rosé cheio ===== */
+:root {
+  --tinta-fundo: color-mix(in srgb, var(--tinta) 82%, #000); /* derivado do rosé escuro, para rodapé */
+  --linha-clara: color-mix(in srgb, var(--rose) 35%, transparent);
+}
+.secao--escura { background: var(--tinta); color: var(--creme); }
+.secao--escura h1, .secao--escura h2, .secao--escura h3 { color: var(--creme); }
+.secao--escura .eyebrow { color: var(--rose); }
+.secao--escura a:not(.btn) { color: var(--rose); }
+.secao--rose-cheio { background: var(--rose); }
+.secao--rose-cheio .eyebrow { color: var(--tinta); }
+.btn--claro { background: var(--rose); color: var(--tinta); border-color: var(--rose); }
+.btn--claro:hover { background: var(--creme); border-color: var(--creme); color: var(--tinta); transform: translateY(-1px); }
+.btn--contorno-claro { background: transparent; color: var(--creme); border-color: var(--rose); }
+.btn--contorno-claro:hover { background: var(--rose); color: var(--tinta); }
+.secao--escura :focus-visible, .hero :focus-visible { outline-color: var(--rose); }
+.eyebrow::before { content: ''; display: inline-block; width: 28px; height: 1px; background: currentColor; vertical-align: middle; margin-right: .8em; }
+.centro .eyebrow::before { display: none; }
