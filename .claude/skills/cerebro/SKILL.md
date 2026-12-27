@@ -15,13 +15,14 @@ Sem pedido, faça a análise completa da Mega da Virada com 5 jogos.
 | `loteria-dados` | busca e confere sorteios e regras |
 | `loteria-estatistico` | frequências e teste contra o acaso |
 | `loteria-modelos` | testa métodos de previsão |
+| `loteria-china` | roda as estratégias do projeto chinês |
 | `loteria-jogos` | monta jogos, custo e chance |
 | `loteria-auditor` | revisa tudo no final |
 
 ## Como delegar
 1. Chame só os agentes de que o pedido precisa, com a ferramenta Agent.
 2. `loteria-dados` vem primeiro, e só se faltar dado em `loterias/` ou se a regra puder ter mudado.
-3. Rode `loteria-estatistico`, `loteria-modelos` e `loteria-jogos` em paralelo.
+3. Rode `loteria-estatistico`, `loteria-modelos` e `loteria-jogos` em paralelo; `loteria-china` só se o pedido citar a China ou projetos de terceiros.
 4. Passe os resultados ao `loteria-auditor` e corrija o que ele apontar.
 5. Se um agente `loteria-*` não estiver disponível, siga você mesmo o arquivo dele em `.claude/agents/`.
 
