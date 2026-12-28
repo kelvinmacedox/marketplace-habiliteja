@@ -21,6 +21,7 @@ Abra uma vez com internet e espere aparecer em Grupo "Pronto: o app e o leitor d
 ## Leitura da nota
 
 - Foto: lida no próprio celular com Tesseract, sem internet. Sempre confira os itens antes de salvar.
+- Nota comprida ou de letra miúda: o leitor do celular erra bastante. Prefira o QR Code.
 - QR Code: se aparecer na foto, o app oferece o link da nota oficial. Copie o texto da página e use Colar texto para a lista exata.
 - Na versão publicada dentro do Claude, quem lê a foto é o Claude.
 

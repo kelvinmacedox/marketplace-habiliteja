@@ -188,7 +188,7 @@
     var sel = {}; (e ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
     var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
     var f = abre(e ? "Editar gasto" : "Novo gasto",
-      '<div class="ler"><b>Nota fiscal</b><p class="s">' + (e && its.length ? "Precisa completar? Fotografe a parte que faltou." : "Fotografe de perto, reta e com luz. Se for comprida, tire mais de uma foto.") + '</p><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Da galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b" id="nok">Ler texto</button></div></div><p id="nst" class="s" role="status"></p></div>' +
+      '<div class="ler"><b>Nota fiscal</b><p class="s">' + (e && its.length ? "Precisa completar? Fotografe a parte que faltou." : "Fotografe de perto, reta e com luz. Nota comprida ou letra miúda? Fotografe só o QR Code: ele abre a lista exata, com internet.") + '</p><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Da galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b" id="nok">Ler texto</button></div></div><p id="nst" class="s" role="status"></p></div>' +
       dinheiro("ga", "Valor", e ? e.amount : null) +
       '<label class="f">Motivo<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : "") + '"></label>' +
       '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
@@ -250,7 +250,7 @@
     /* Junta o resultado de uma leitura ao que já está no formulário. */
     function recebe(r) {
       folha.dataset.firme = "1";
-      its = its.concat(r.items);
+      its = NOTA.junta(its, r.items);
       var s = its.reduce(function (a, i) { return a + (i.total || 0); }, 0);
       if (r.total > 0) $("ga").value = campoR(r.total); else if (!$("ga").value.trim() && s > 0) $("ga").value = campoR(s);
       if (!$("gd").value.trim() && r.items.length) $("gd").value = "Mercado";
@@ -273,9 +273,9 @@
         var a = lista.shift();
         if (!a) {
           lendo = false; f.classList.remove("lendo"); pega(f, ".ler input,.ler button", function (x) { x.disabled = false; }); $("nf1").value = $("nf2").value = "";
-          return estado(n ? pl(n, "item lido", "itens lidos") + ". Confira os nomes e valores abaixo antes de salvar." : erros[0] || "Não achei itens nesta foto. Tente mais perto e com mais luz, ou digite o valor.", qr);
+          return estado(n ? pl(n, "item lido", "itens lidos") + (total > 1 ? " no formulário" : "") + ". Confira os nomes e valores abaixo antes de salvar." : qr ? "QR Code encontrado." : erros[0] || "Não achei itens nesta foto. Tente mais perto e com mais luz, ou digite o valor.", qr);
         }
-        NOTA.lerFoto(a, diz).then(function (r) { if (!vivo()) return; n += r.items.length; qr = r.qr || qr; if (r.erro) erros.push(r.erro); recebe(r); prox(); }, function (x) { erros.push(x && x.msg || "Não consegui ler esta foto."); prox(); });
+        NOTA.lerFoto(a, diz).then(function (r) { if (!vivo()) return; qr = r.qr || qr; if (r.erro) erros.push(r.erro); recebe(r); if (r.items.length) n = its.length; prox(); }, function (x) { erros.push(x && x.msg || "Não consegui ler esta foto."); prox(); });
       }
       prox();
     }

@@ -12,3 +12,9 @@ test("cupom de duas linhas", () => {
 test("texto sem nota não inventa item", () => ok.deepEqual(T.lerTexto("bom dia\nquinta 31").items, []));
 test("QR só de site oficial", () => { const k = "41".padEnd(44, "0"); ok.deepEqual(T.lerQR(`http://www.fazenda.pr.gov.br/nfce/qrcode?p=${k}|2|1|1|AB`).key, k); for (const u of ["https://golpe.com/?p=" + k, "https://fazenda.pr.gov.br.golpe.com/", "javascript:alert(1)", "oi"]) ok.equal(T.lerQR(u), null); });
 test("código de barras mal lido sai do nome", () => ok.equal(T.lerTexto("OOOPOCONO21154 PICANHA BOVINA KG\n2,350 KG X 69,90 164,27").items[0].name, "PICANHA BOVINA KG"));
+test("duas fotos da mesma nota não repetem itens", () => {
+  const i = (...v) => v.map(t => ({ name: "x", qty: 1, unit: "un", total: t }));
+  ok.equal(T.junta(i(1, 2, 3, 4, 5), i(3, 4, 5, 6)).length, 6);
+  ok.equal(T.junta(i(1, 2, 3), i(4, 5, 6)).length, 6);
+  ok.equal(T.junta(i(9, 5, 5, 5), i(5, 5, 5, 7)).length, 8); // só iguais: não dá para saber, mantém
+});
