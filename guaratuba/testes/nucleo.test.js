@@ -34,3 +34,8 @@ test("backup do app antigo mantém saldo do caixa", () => {
   ok.equal(N.caixa(r).saldo, 97500); ok.equal(r.start, "2026-10-02"); });
 test("chave da nota colada no valor é recusada", () => ok.ok(Number.isNaN(N.centavos("4126".repeat(11)))));
 test("arquivo ruim é recusado", () => { for (const s of ["", "{}", '{"trips":[]}', '{"trips":[{"expenses":[{"amount":"x"}],"deposits":[]}]}']) ok.throws(() => N.lerBackup(s)); });
+test("conta de cada pessoa bate com o acerto", () => {
+  const v = nova(), [a, b, c] = v.people; gasto(v, { amount: 130000, payer: a.id, fund: 0 }); gasto(v, { amount: 5000, fund: 5000, payer: b.id }); gasto(v, { amount: 900, payer: b.id, parts: [c.id] });
+  const x = N.extrato(v, a.id), y = N.extrato(v, c.id);
+  ok.equal(x.s.net, 120000); ok.equal(soma(x.recebe.map(t => t.amount)), 120000); ok.equal(x.paga.length, 0); ok.equal(y.s.net, -10900); ok.equal(soma(y.paga.map(t => t.amount)), 10900); ok.equal(soma(y.gastos.map(g => g.parte)), 10900);
+  ok.equal(N.extrato(v, b.id).fundo, 5000); ok.equal(N.perfis(v).length, 13); });

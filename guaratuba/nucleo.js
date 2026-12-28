@@ -117,6 +117,23 @@
     return r;
   }
 
+  /* A conta de uma pessoa (ou família): o que paga, o que recebe e de onde veio cada valor. */
+  function extrato(v, id) {
+    var k = unidade(v, id), fundo = 0, gs = [];
+    v.expenses.forEach(function (e) {
+      var meu = unidade(v, e.payer) === k; if (meu) fundo += e.fund;
+      if (e.amount === e.fund) return;
+      var d = dividir(v, e), ids = Object.keys(d), parte = 0; ids.forEach(function (i) { if (unidade(v, i) === k) parte += d[i]; });
+      if (parte || meu) gs.push({ e: e, parte: parte, pagou: meu ? e.amount - e.fund : 0, n: ids.filter(function (i) { return d[i]; }).length });
+    });
+    var ts = acerto(v).map(function (t, i) { return { from: t.from, to: t.to, amount: t.amount, i: i }; });
+    return { s: saldos(v).filter(function (s) { return s.key === k; })[0], fundo: fundo, gastos: gs, paga: ts.filter(function (t) { return t.from.key === k; }), recebe: ts.filter(function (t) { return t.to.key === k; }) };
+  }
+  /* Quem aparece na divisão: criança sozinha que não paga fica de fora. */
+  function perfis(v) {
+    return saldos(v).filter(function (s) { return s.paid || s.share || s.sent || s.got || v.people.some(function (p) { return !p.kid && unidade(v, p.id) === s.key; }); });
+  }
+
   /* Aceita backup deste app (v3), da versão com lista de mercado (v2) e do Caixa de Viagem antigo (v1). */
   function txt(x, d) { return typeof x === "string" ? x.slice(0, 200) : d || ""; }
   function data(x, d) { return /^\d{4}-\d\d-\d\d$/.test(x) ? x : d; }
@@ -172,6 +189,6 @@
       moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, limpaItens: limpaItens, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;

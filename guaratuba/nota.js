@@ -8,7 +8,8 @@
   function item(n, q, u, t) { return { name: n.replace(/\s+/g, " ").trim().slice(0, 80), qty: q, unit: (u || "un").toLowerCase(), total: t }; }
 
   function lerTexto(texto) {
-    var t = String(texto).replace(/\u00a0/g, " "), r = { items: [], total: null };
+    var t = String(texto).replace(/\u00a0/g, " "), r = { items: [], total: null, date: "" }, em = /Emiss[ãa]o:?\s*(\d\d)\/(\d\d)\/(\d{4})/i.exec(t);
+    if (em) r.date = em[3] + "-" + em[2] + "-" + em[1];
     /* Texto copiado da página oficial da Receita Estadual: formato fixo, leitura exata. */
     var re = /([^\n]*\S)\s*\(\s*C[óo]digo:?[^)]*\)\s*Qtde\.?:?\s*([\d.,]+)\s*UN:?\s*([A-Za-z]+)\d*\s*Vl\.?\s*Unit\.?:?\s*[\d.,]+\s*Vl\.?\s*Total\s*([\d.,]+)/gi, m;
     while ((m = re.exec(t))) r.items.push(item(m[1], qtd(m[2]), m[3], N.centavos(m[4])));
@@ -59,6 +60,24 @@
     var u; try { u = new URL(String(s).trim()); } catch (e) { return null; }
     if (!/^https?:$/.test(u.protocol) || !/\.gov\.br$/i.test(u.hostname)) return null;
     var k = /\d{44}/.exec(decodeURIComponent(u.search)); return { url: u.href, key: k ? k[0] : "" };
+  }
+
+  /* Tenta buscar a página oficial direto. Muitos sites não deixam; aí o app pede para copiar e colar. */
+  function buscaQR(url) {
+    if (!g.fetch || !g.DOMParser) return Promise.reject();
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 7000);
+    return g.fetch(url.replace(/^http:/, "https:"), { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" }).then(function (r) { return r.text(); }).then(function (h) {
+      clearTimeout(t); var d = new DOMParser().parseFromString(h.replace(/<(br|\/tr|\/div|\/li|\/p)\b/gi, "\n<$1"), "text/html"); [].forEach.call(d.querySelectorAll("script,style"), function (x) { x.remove(); });
+      var r = lerTexto(d.body.textContent); if (!r.items.length) throw 0; return r;
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+  /* Um quadro da câmera: devolve a nota se houver QR Code oficial nele. */
+  function qrNoVideo(video, c) {
+    var W = video.videoWidth, H = video.videoHeight; if (!W || !g.jsQR) return null;
+    var l = Math.min(W, H), e = Math.min(1, 900 / l), x = c.getContext("2d", { willReadFrequently: true }); c.width = c.height = Math.round(l * e);
+    x.drawImage(video, (W - l) / 2, (H - l) / 2, l, l, 0, 0, c.width, c.height);
+    var q = g.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" });
+    return q && q.data ? lerQR(q.data) || { outro: true } : null;
   }
 
   /* ---------- Foto ---------- */
@@ -142,6 +161,6 @@
       return (g.claude && g.claude.use ? comClaude : noCelular)(img, avisa).then(function (r) { r.qr = qr; return r; }, function (e) { return { items: [], total: null, qr: qr, erro: e.msg || "Não consegui ler esta foto." }; });
     });
   }
-  g.NOTA = { lerTexto: lerTexto, junta: junta, lerQR: lerQR, lerFoto: lerFoto, arquivos: arquivos };
+  g.NOTA = { lerTexto: lerTexto, junta: junta, buscaQR: buscaQR, qrNoVideo: qrNoVideo, lerQR: lerQR, lerFoto: lerFoto, arquivos: arquivos };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NOTA;

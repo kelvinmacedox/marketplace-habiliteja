@@ -6,7 +6,8 @@ App de celular para controlar o dinheiro da viagem: saldo do caixa, gastos com m
 
 - Começa com R$ 1.592,00 (muda em Caixa > Dinheiro colocado no caixa).
 - Compra de mercado desconta do caixa primeiro. O que passar do saldo fica como pago do bolso de quem comprou.
-- Só a parte paga do bolso entra no acerto entre as pessoas.
+- Só a parte paga do bolso (gasto pessoal) é dividida. A aba Divisão mostra quanto cada pessoa paga ou recebe; toque no nome para ver a conta.
+- Verde-mar é sempre caixa e laranja é sempre gasto pessoal, no app e no PDF.
 
 ## Colocar no ar (uma vez)
 
@@ -22,12 +23,12 @@ Abra uma vez com internet e espere aparecer em Grupo "Pronto: o app e o leitor d
 
 - Foto: lida no próprio celular com Tesseract, sem internet. Sempre confira os itens antes de salvar.
 - Nota comprida ou de letra miúda: o leitor do celular erra bastante. Prefira o QR Code.
-- QR Code: se aparecer na foto, o app oferece o link da nota oficial. Copie o texto da página e use Colar texto para a lista exata.
+- QR Code (com internet): a câmera lê o código e o app tenta buscar a página oficial. Se o site não permitir, ele abre a página para copiar e colar.
 - Na versão publicada dentro do Claude, quem lê a foto é o Claude.
 
 ## Mudar o app
 
-- `nucleo.js`: contas do caixa, divisão, acerto e backup. `nota.js`: leitura da nota. `relatorio.js`: PDF. `app.js` e `app.css`: telas.
+- `nucleo.js`: contas do caixa, divisão, acerto e backup. `nota.js`: leitura da nota. `relatorio.js`: PDF em A5, com a fonte de `fonte/pdf.js`. `app.js` e `app.css`: telas.
 - `sw.js`: aumente `VERSAO` a cada publicação, senão os celulares continuam com a versão antiga.
 - `libs/`: jsPDF 4.2.1 (MIT), jsQR 1.4.0 e Tesseract.js 7.0.0 (Apache 2.0). Fonte Gabarito (SIL OFL).
 

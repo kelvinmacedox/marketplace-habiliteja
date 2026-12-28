@@ -1,60 +1,139 @@
-/* Relatório em PDF (A4), gerado no aparelho com jsPDF. */
+/* Relatório em PDF, gerado no aparelho com jsPDF.
+   Página A5: no celular a letra fica legível sem ampliar, e imprime bem em A4.
+   Verde-mar é sempre dinheiro do caixa; laranja é sempre gasto pessoal, a dividir. */
 (function (g) {
   "use strict";
-  var N = g.NUCLEO, TINTA = [10, 48, 55], CINZA = [76, 104, 109], MAR = [11, 100, 112], VERM = [213, 48, 28];
-  /* A fonte padrão do PDF só tem letras latinas. */
+  var N = g.NUCLEO, TINTA = [14, 42, 48], CINZA = [84, 106, 111], LINHA = [221, 229, 229], FUNDO = [241, 246, 245], TOPO = [11, 79, 92], CX = [11, 122, 131], PS = [217, 72, 15], BRANCO = [255, 255, 255];
   function lim(s) { return String(s).replace(/[\u00a0\u202f]/g, " ").replace(/[^\x20-\x7e\u00a1-\u00ff]/g, "").trim(); }
-  g.RELATORIO = function (v, R, cat) {
-    var d = new g.jspdf.jsPDF({ unit: "mm", format: "a4" }), M = 16, L = 210 - 2 * M, y, c = N.caixa(v), agora = new Date();
-    var tot = v.expenses.reduce(function (a, e) { return a + e.amount; }, 0), fora = tot - c.sai;
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  /* so: "divisao" gera só a parte de quem paga quem. */
+  g.RELATORIO = function (v, R, cat, so) {
+    var d = new g.jspdf.jsPDF({ unit: "mm", format: "a5" }), W = 148, H = 210, M = 11, L = W - 2 * M, y, c = N.caixa(v), agora = new Date();
+    if (g.FONTES_PDF) ["normal", "bold"].forEach(function (k) { d.addFileToVFS(k + ".ttf", g.FONTES_PDF[k]); d.addFont(k + ".ttf", "Gabarito", k); });
+    var FONTE = g.FONTES_PDF ? "Gabarito" : "helvetica", tot = v.expenses.reduce(function (a, e) { return a + e.amount; }, 0), pess = tot - c.sai, links = [], destino = {}, volta = [];
     function data(s) { return s.split("-").reverse().join("/"); }
     function nome(id) { var p = v.people.filter(function (p) { return p.id === id; })[0]; return p ? p.name : "Pessoa removida"; }
-    function f(t, cor, neg) { d.setFont("helvetica", neg ? "bold" : "normal").setFontSize(t).setTextColor(cor[0], cor[1], cor[2]); }
-    function cabe(h) { if (y + h > 280) { d.addPage(); y = 20; return true; } }
-    function titulo(t, h) { cabe(h || 28); y += 11; f(14, TINTA, true); d.text(t, M, y); y += 3; }
-    /* cols: [título, largura em fração, à direita?] */
-    function tabela(cols, linhas, soma) {
-      function topo() { f(9, CINZA); var x = M; cols.forEach(function (k) { d.text(k[0], k[2] ? x + k[1] * L : x, y + 4, { align: k[2] ? "right" : "left" }); x += k[1] * L; }); y += 6; d.setDrawColor(10, 48, 55).setLineWidth(.5).line(M, y, M + L, y); }
-      topo();
-      linhas.concat(soma ? [soma] : []).forEach(function (l, i) {
-        var neg = soma && i === linhas.length; f(10, TINTA, neg);
-        var cs = l.map(function (t, k) { return d.splitTextToSize(lim(t) || " ", cols[k][1] * L - (cols[k][2] ? 0 : 3)); }), h = Math.max.apply(null, cs.map(function (a) { return a.length; })) * 4.4 + 2.6;
-        if (cabe(h)) { topo(); f(10, TINTA, neg); }
-        var x = M; cs.forEach(function (a, k) { d.text(a, cols[k][2] ? x + cols[k][1] * L : x, y + 5, { align: cols[k][2] ? "right" : "left" }); x += cols[k][1] * L; });
-        y += h; d.setDrawColor(211, 223, 224).setLineWidth(.2).line(M, y, M + L, y);
-      });
+    function f(t, cor, neg) { d.setFont(FONTE, neg ? "bold" : "normal").setFontSize(t).setTextColor(cor[0], cor[1], cor[2]); }
+    function pinta(cor) { d.setFillColor(cor[0], cor[1], cor[2]); }
+    function dir(t, x, yy) { d.text(lim(t), x, yy, { align: "right" }); }
+    function corta(t, larg) { t = lim(t) || " "; if (d.getTextWidth(t) <= larg) return t; while (t.length > 1 && d.getTextWidth(t + "...") > larg) t = t.slice(0, -1); return t.trim() + "..."; }
+    function nova() { d.addPage(); y = 16; }
+    function cabe(h) { if (y + h > H - 14) { nova(); return true; } }
+    function barra(x, yy, larg, alt, partes, fundo) {
+      pinta(fundo || LINHA); d.roundedRect(x, yy, larg, alt, alt / 2, alt / 2, "F");
+      var soma = partes.reduce(function (a, p) { return a + p[0]; }, 0), a = x; if (!(soma > 0)) return;
+      partes.forEach(function (p, i) { if (p[0] <= 0) return; var w = Math.max(p[0] * larg, alt), fim = partes.slice(i + 1).every(function (q) { return q[0] <= 0; }), ini = a === x; pinta(p[1]); w = Math.min(w, x + larg - a); d.roundedRect(a, yy, w, alt, alt / 2, alt / 2, "F"); if (!fim) d.rect(a + w / 2, yy, w / 2, alt, "F"); if (!ini) d.rect(a, yy, w / 2, alt, "F"); a += w; });
     }
-    d.setFillColor(255, 201, 60).rect(0, 0, 210, 40, "F");
-    f(24, TINTA, true); d.text(d.splitTextToSize(lim(v.name) || "Viagem", L)[0], M, 19); f(11, TINTA);
-    d.text("Relatório de gastos, " + data(v.start) + " a " + data(v.end), M, 27);
-    d.text("Emitido em " + agora.toLocaleDateString("pt-BR") + " às " + agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), M, 33);
-    y = 52;
-    [["Caixa", c.ent, TINTA], ["Gasto do caixa", c.sai, TINTA], ["Saldo do caixa", c.saldo, c.saldo > 0 ? MAR : VERM]].forEach(function (k, i) { var x = M + i * L / 3; f(10, CINZA); d.text(k[0], x, y); f(19, k[2], true); d.text(lim(R(k[1])), x, y + 8.5); });
-    y += 18; f(11, TINTA); d.text(d.splitTextToSize(lim("Total gasto: " + R(tot) + ". " + (fora ? R(fora) + " passaram do caixa e foram pagos do bolso." : "Tudo saiu do caixa até agora.")), L), M, y);
+    function titulo(t, sub, cor, h) {
+      cabe(h || 34); y += 10; var x = M; if (cor) { pinta(cor); d.circle(M + 1.8, y - 1.6, 1.8, "F"); x += 6; }
+      f(14, TINTA, true); d.text(t, x, y);
+      if (sub) { f(9.5, CINZA); d.splitTextToSize(lim(sub), L).forEach(function (l) { y += 4.6; d.text(l, M, y); }); }
+      y += 3;
+    }
+    /* cartão de valor */
+    function cartao(x, yy, larg, rot, val, obs, cor) {
+      pinta(cor); d.roundedRect(x, yy, larg, 25, 3, 3, "F"); f(10, BRANCO); d.text(rot, x + 4.5, yy + 7);
+      f(17, BRANCO, true); d.text(lim(R(val)), x + 4.5, yy + 15); f(8.5, BRANCO); d.text(lim(obs), x + 4.5, yy + 21);
+    }
+    /* linha de gasto: nome e detalhe à esquerda, valor à direita, botão de itens embaixo */
+    function linha(tit, det, val, cor, id, qtd) {
+      var h = qtd ? 19 : 12.5; if (cabe(h)) y += 2;
+      f(11, TINTA, true); d.text(corta(tit, L - 34), M, y + 5.4); f(11, cor || TINTA, true); dir(val, W - M, y + 5.4);
+      f(9, CINZA); d.text(corta(det, L), M, y + 9.8);
+      if (qtd) {
+        var t = "Visualizar " + (qtd === 1 ? "1 item comprado" : qtd + " itens comprados"); f(9, CX, true); var w = d.getTextWidth(t) + 7;
+        d.setDrawColor(CX[0], CX[1], CX[2]).setLineWidth(.3).roundedRect(M, y + 11.6, w, 5.6, 2.8, 2.8, "S"); d.text(t, M + 3.5, y + 15.6);
+        links.push({ p: d.getCurrentPageInfo().pageNumber, y: y, h: h, x: M + w + 3, yt: y + 15.6, id: id });
+      }
+      y += h; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
+    }
+    function total(rot, val, cor) { cabe(9); f(11, TINTA, true); d.text(rot, M, y + 6); f(12, cor, true); dir(val, W - M, y + 6); y += 9; }
 
-    if (!v.expenses.length) { y += 12; d.text("Nenhum gasto registrado.", M, y); return rodape(); }
-    titulo("Quem pagou");
-    tabela([["Pessoa", .4], ["Com o caixa", .2, 1], ["Do bolso", .2, 1], ["Total", .2, 1]], N.pagadores(v).map(function (p) { return [nome(p.id), R(p.fund), R(p.own), R(p.total)]; }), ["Total", R(c.sai), R(fora), R(tot)]);
+    /* ---------- Topo ---------- */
+    pinta(TOPO); d.rect(0, 0, W, 31, "F");
+    f(20, BRANCO, true); d.text(corta(v.name || "Viagem", L), M, 13); f(10, BRANCO);
+    d.text((so ? "Divisão dos gastos pessoais" : "Relatório de gastos") + ", " + data(v.start) + " a " + data(v.end), M, 19.5);
+    d.text("Emitido em " + p2(agora.getDate()) + "/" + p2(agora.getMonth() + 1) + "/" + agora.getFullYear() + " às " + p2(agora.getHours()) + ":" + p2(agora.getMinutes()), M, 25);
+    y = 31;
     var ex = v.expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.created - b.created; });
-    titulo("Gastos");
-    tabela([["Data", .13], ["Motivo", .33], ["Quem pagou", .22], ["Do bolso", .16, 1], ["Valor", .16, 1]], ex.map(function (e) { return [data(e.date), e.desc + (e.desc.toLowerCase().indexOf(cat(e.cat).toLowerCase()) < 0 ? " (" + cat(e.cat).toLowerCase() + ")" : ""), nome(e.payer), e.amount > e.fund ? R(e.amount - e.fund) : "-", R(e.amount)]; }), ["Total", "", "", R(fora), R(tot)]);
-    var ac = N.acerto(v);
-    if (fora || v.moves.length) {
-      titulo("Acerto do que passou do caixa");
-      if (ac.length) tabela([["Quem paga", .38], ["Quem recebe", .38], ["Valor", .24, 1]], ac.map(function (t) { return [t.from.name, t.to.name, R(t.amount)]; }));
-      else { y += 6; f(11, TINTA); d.text("Todos estão quites.", M, y); }
-    }
-    var com = ex.filter(function (e) { return e.items.length; });
-    if (com.length) {
-      titulo("Itens comprados", 40);
-      com.forEach(function (e) {
-        cabe(24); y += 8; f(11, MAR, true); var t = d.splitTextToSize(lim(e.desc + ", " + data(e.date) + ", pago por " + nome(e.payer)), L); d.text(t, M, y); y += (t.length - 1) * 5 + 1;
-        var s = e.items.reduce(function (a, i) { return a + i.total; }, 0);
-        tabela([["Item", .62], ["Quantidade", .18, 1], ["Valor", .2, 1]], e.items.map(function (i) { return [i.name, i.qty.toLocaleString("pt-BR") + " " + i.unit, R(i.total)]; }), ["Soma dos itens", "", R(s)]);
-        if (s !== e.amount) { cabe(8); y += 5; f(9, CINZA); d.text(lim("Total lançado: " + R(e.amount) + ". Diferença de " + R(Math.abs(e.amount - s)) + " em relação aos itens."), M, y); }
+    if (!so) { resumo(); gastos(); }
+    if (pess || v.moves.length) divisao(); else if (so) { titulo("Nada para dividir"); f(10.5, TINTA); d.text("Até agora o caixa cobriu todas as compras.", M, y + 4); }
+    if (!so) itens();
+    return fim();
+
+    function resumo() {
+      y += 9; f(10.5, CINZA); d.text("Saldo do caixa", M, y); y += 10; f(27, c.saldo > 0 ? CX : PS, true); d.text(lim(R(c.saldo)), M, y);
+      y += 4.5; barra(M, y, L, 4.5, [[c.ent ? c.saldo / c.ent : 0, CX]]); y += 9;
+      f(9.5, CINZA); d.text(lim("O caixa tinha " + R(c.ent) + ". Já foram gastos " + R(c.sai) + "."), M, y); y += 5;
+      var m = (L - 4) / 2; cartao(M, y, m, "Pago com o caixa", c.sai, "Não precisa dividir", CX); cartao(M + m + 4, y, m, "Gastos pessoais", pess, pess ? "Para dividir entre o grupo" : "Nada para dividir", PS); y += 25;
+      y += 7; f(11, TINTA, true); d.text("Total gasto na viagem", M, y); dir(R(tot), W - M, y); y += 1;
+      if (!tot) return;
+      titulo("Quem pagou as compras", "Verde: usou o dinheiro do caixa. Laranja: pagou do próprio bolso.");
+      var ps = N.pagadores(v), mx = ps[0].total;
+      ps.forEach(function (p) {
+        if (cabe(15)) y += 2; f(11, TINTA, true); d.text(corta(nome(p.id), L - 34), M, y + 5); dir(R(p.total), W - M, y + 5);
+        barra(M, y + 7, L, 3, [[p.fund / mx, CX], [p.own / mx, PS]], FUNDO); f(9, CINZA); d.text(lim([p.fund ? R(p.fund) + " do caixa" : "", p.own ? R(p.own) + " do bolso" : ""].filter(Boolean).join(" e ")), M, y + 13.6); y += 16;
       });
     }
-    return rodape();
-    function rodape() { var n = d.getNumberOfPages(); for (var i = 1; i <= n; i++) { d.setPage(i); f(9, CINZA); d.text("Página " + i + " de " + n, 210 - M, 290, { align: "right" }); } return d.output("blob"); }
+    function gastos() {
+      if (!tot) { titulo("Nenhum gasto registrado"); return; }
+      nova(); y -= 8;
+      var cx = ex.filter(function (e) { return e.fund; }), ps = ex.filter(function (e) { return e.amount > e.fund; });
+      titulo("Gastos do caixa", "Pagos com o dinheiro que o grupo juntou. Não entram na divisão.", CX, 44);
+      if (cx.length) { cx.forEach(function (e) { linha(e.desc, data(e.date) + ", " + nome(e.payer) + " pagou" + (e.fund < e.amount ? ". Parte de uma compra de " + R(e.amount) : ""), R(e.fund), CX, e.id, e.items.length); }); total("Total do caixa", R(c.sai), CX); }
+      else { f(10.5, TINTA); d.text("Nenhum gasto saiu do caixa.", M, y + 5); y += 8; }
+      titulo("Gastos pessoais", "Pagos do bolso de alguém. Estes são divididos entre o grupo.", PS, 44);
+      if (ps.length) { ps.forEach(function (e) { linha(e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + entre(e) + (e.fund ? ". Parte de uma compra de " + R(e.amount) : ""), R(e.amount - e.fund), PS, e.id, e.items.length); }); total("Total para dividir", R(pess), PS); }
+      else { f(10.5, TINTA); d.text("Nenhum até agora.", M, y + 5); y += 8; }
+    }
+    function entre(e) { var r = N.dividir(v, e), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n; }
+    function divisao() {
+      if (!so) nova(), y -= 8;
+      var ps = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), ts = N.acerto(v);
+      titulo("Quanto cada um paga ou recebe", "Parte é o que cabe à pessoa nos gastos pessoais. Já pagou é o que ela gastou do bolso, mais o que já acertou.");
+      var X = [M, M + 66, M + 95, W - M];
+      function cab() { f(9, CINZA); d.text("Pessoa", X[0], y + 4); dir("Parte", X[1], y + 4); dir("Já pagou", X[2], y + 4); dir("Resultado", X[3], y + 4); y += 6; d.setDrawColor(TINTA[0], TINTA[1], TINTA[2]).setLineWidth(.4).line(M, y, W - M, y); }
+      cab();
+      ps.forEach(function (s) {
+        if (cabe(10)) cab(); f(10.5, TINTA, true); d.text(corta(s.name, 42), X[0], y + 6); f(9.5, TINTA); dir(R(s.share), X[1], y + 6); dir(R(s.paid + s.sent - s.got), X[2], y + 6);
+        f(10.5, s.net > 0 ? CX : s.net < 0 ? PS : CINZA, true); dir(s.net ? R(Math.abs(s.net)) : "Em dia", X[3], y + 4.4); if (s.net) { f(8, s.net > 0 ? CX : PS); dir(s.net > 0 ? "recebe" : "paga", X[3], y + 7.8); }
+        y += 9.6; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
+      });
+      if (!ts.length) { y += 8; f(12, CX, true); d.text("Todos estão quites.", M, y); return; }
+      titulo("Quem paga quem", "Com estes pagamentos, todos ficam quites.", null, 40);
+      var para = {}; ts.forEach(function (t) { (para[t.to.key] = para[t.to.key] || []).push(t); });
+      Object.keys(para).forEach(function (k) {
+        var a = para[k], pix = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === k; })[0]; cabe(28); y += 3;
+        function cabeca(cont) { pinta(CX); d.roundedRect(M, y, L, 10, 2.5, 2.5, "F"); f(11.5, BRANCO, true); d.text(corta(a[0].to.name + " recebe" + (cont ? " (continuação)" : ""), L - 40), M + 4, y + 6.5); dir(R(a.reduce(function (s, t) { return s + t.amount; }, 0)), W - M - 4, y + 6.5); y += 10; }
+        cabeca(); if (pix) { f(9.5, CINZA); d.text(corta("Pix: " + pix.pix, L - 8), M + 4, y + 5.5); y += 7; }
+        a.forEach(function (t) { if (cabe(8)) cabeca(true); f(10.5, TINTA); d.text(corta("de " + t.from.name, L - 40), M + 4, y + 5.4); f(10.5, TINTA, true); dir(R(t.amount), W - M - 4, y + 5.4); y += 7.6; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M + 4, y, W - M - 4, y); });
+        y += 3;
+      });
+    }
+    function itens() {
+      ex.filter(function (e) { return e.items.length; }).forEach(function (e) {
+        nova(); destino[e.id] = d.getCurrentPageInfo().pageNumber;
+        f(9.5, CX, true); d.text("Voltar aos gastos", M, y); volta.push({ p: destino[e.id], y: y - 4, id: e.id, w: d.getTextWidth("Voltar aos gastos") }); y += 9;
+        f(15, TINTA, true); d.text(corta("Itens comprados: " + e.desc, L), M, y); y += 5.5; f(9.5, CINZA); d.text(corta(data(e.date) + ", " + nome(e.payer) + " pagou " + R(e.amount), L), M, y); y += 5;
+        if (e.fund) { f(9.5, CX, true); d.text(lim("Caixa " + R(e.fund)), M, y); } if (e.amount > e.fund) { f(9.5, PS, true); d.text(lim("Pessoal " + R(e.amount - e.fund)), e.fund ? M + 44 : M, y); } y += 2;
+        function cab() { f(9, CINZA); d.text("Item", M, y + 4); dir("Quantidade", W - M - 28, y + 4); dir("Valor", W - M, y + 4); y += 6; d.setDrawColor(TINTA[0], TINTA[1], TINTA[2]).setLineWidth(.4).line(M, y, W - M, y); }
+        cab();
+        e.items.forEach(function (i, k) {
+          if (cabe(6.4)) cab(); if (k % 2) { pinta(FUNDO); d.rect(M, y, L, 6.4, "F"); }
+          f(10, TINTA); d.text(corta(i.name, L - 52), M + 1, y + 4.5); f(9.5, CINZA); dir(i.qty.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + i.unit, W - M - 28, y + 4.5); f(10, TINTA, true); dir(R(i.total), W - M - 1, y + 4.5); y += 6.4;
+        });
+        var s = e.items.reduce(function (a, i) { return a + i.total; }, 0); total("Soma dos itens", R(s), TINTA);
+        if (s !== e.amount) { cabe(6); f(9, CINZA); d.text(lim("O valor pago foi " + R(e.amount) + ". Diferença de " + R(Math.abs(e.amount - s)) + "."), M, y + 4); y += 6; }
+      });
+    }
+    function fim() {
+      links.forEach(function (l) { d.setPage(l.p); f(9, CINZA); d.text("página " + destino[l.id], l.x, l.yt); d.link(M, l.y, L, l.h, { pageNumber: destino[l.id] }); });
+      volta.forEach(function (b) { var l = links.filter(function (l) { return l.id === b.id; })[0]; if (!l) return; d.setPage(b.p); d.link(M, b.y - 2, b.w + 4, 9, { pageNumber: l.p }); });
+      var n = d.getNumberOfPages(); for (var i = 1; i <= n; i++) { d.setPage(i); f(8.5, CINZA); d.text(corta(v.name, 80), M, H - 6); dir("Página " + i + " de " + n, W - M, H - 6); }
+      d.setProperties({ title: g.RELATORIO.nome(v, agora, so) }); return d.output("blob");
+    }
+  };
+  g.RELATORIO.nome = function (v, a, so) {
+    return ((so ? "Divisão de gastos viagem " : "Relatório de gastos viagem ") + v.name + " " + p2(a.getDate()) + "-" + p2(a.getMonth() + 1) + "-" + a.getFullYear() + " " + p2(a.getHours()) + "h" + p2(a.getMinutes())).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ");
   };
 })(self);

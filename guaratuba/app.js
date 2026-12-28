@@ -57,67 +57,64 @@
   function gasto(v) { return v.expenses.reduce(function (a, e) { return a + e.amount; }, 0); }
 
   /* ---------- Telas ---------- */
-  var ui = { aba: "caixa", gq: "", gcat: "", iq: "" };
+  var ui = { aba: "caixa", gq: "", gcat: "", iq: "", orig: "" };
   var ABAS = [
-    ["caixa", "Caixa", '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3M16 13.5h.01"/>'],
+    ["caixa", "Início", '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3M16 13.5h.01"/>'],
     ["gastos", "Gastos", '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'],
     ["itens", "Itens", '<path d="M4 5h2l2 11h10l2-8H7"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>'],
-    ["acerto", "Acerto", '<path d="M4 8h15l-4-4M20 16H5l4 4"/>'],
+    ["acerto", "Divisão", '<path d="M4 8h15l-4-4M20 16H5l4 4"/>'],
     ["grupo", "Grupo", '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 1 3 3 3 6"/>']
   ];
-  var GUARA = '<symbol id="gu" viewBox="0 0 100 60" overflow="visible"><path d="M8 40c12-5 25-8 37-6 8 1 14-5 22-7 4-1 8 0 9 2 6 1 12 5 14 12-4-5-9-8-14-8-3 3-9 4-14 8-8 6-18 9-28 6-9-2-18-4-26-7z"/><path d="M34 37C31 22 21 10 6 3c21 1 41 11 47 29z"/><path d="M42 36c3-14 12-26 27-34-5 13-8 25-16 34z" opacity=".78"/><path d="M6 3c5 0 10 1 14 3l-3 5C14 8 10 5 6 3z" fill="#0a3037"/></symbol>';
-  function cena() {
-    return '<svg viewBox="0 0 400 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">' + GUARA +
-      '<circle cx="292" cy="118" r="43" fill="var(--sun)"/>' +
-      '<path d="M-1500 150H-400C-120 110 60 128 130 112c50-12 90 14 150 20 50 5 80-14 130-10 150 8 250 20 390 14H1900v60H-1500z" fill="var(--hill2)"/>' +
-      '<path d="M-1500 158H-400c200-10 330-6 380-28C8 116 26 84 56 84c34 0 42 40 82 56 26 10 60 12 96 20H-1500z" fill="var(--hill)"/>' +
-      '<path d="M54 86V66h-9v-4h9v-3a3.5 3.5 0 1 1 5 0v3h9v4h-9v20z" fill="var(--hill)"/>' +
-      '<path d="M-1500 156H1900v60H-1500z" fill="var(--bay)"/><path d="M250 166h92M268 176h58M232 186h78M30 172h70M64 184h84M-60 180h50M430 176h80" stroke="var(--bay2)" stroke-width="3.5" stroke-linecap="round"/>' +
-      '<g class="voo" fill="var(--bird)"><use href="#gu" x="196" y="54" width="104" height="62"/><use href="#gu" x="148" y="92" width="56" height="34"/><use href="#gu" x="322" y="40" width="46" height="28"/></g></svg>';
-  }
+  var IC = { qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z"/>', mais: '<path d="M12 5v14M5 12h14"/>', pdf: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>' };
+  function ic(k) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + "</svg>"; }
   function hero(v) {
-    var h = $("hero"), t = N.hoje(), f = N.entre(t, v.start), l = ui.aba === "caixa";
-    var q = f > 0 ? (f === 1 ? "Falta 1 dia" : "Faltam " + f + " dias") : t <= v.end ? "Dia " + (1 - f) + " de " + N.dias(v) : "Viagem encerrada";
+    var h = $("hero"), t = N.hoje(), f = N.entre(t, v.start), l = ui.aba === "caixa", c = N.caixa(v), html;
+    var q = f > 0 ? (f === 1 ? "falta 1 dia" : "faltam " + f + " dias") : t <= v.end ? "dia " + (1 - f) + " de " + N.dias(v) : "viagem encerrada";
     h.className = l ? "" : "curto";
-    var html = (l ? cena() : "") + '<div class="in"><h1>' + (l ? esc(v.name) : ABAS.filter(function (a) { return a[0] === ui.aba; })[0][1]) + "</h1><p>" +
-      (l ? esc(curta(v.start) + " a " + curta(v.end)) + "<br>" + q : esc(v.name) + ", " + grupo(v)) + "</p></div>";
+    if (!l) html = '<div class="in"><h1>' + ABAS.filter(function (a) { return a[0] === ui.aba; })[0][1] + "</h1><p>" + esc(v.name) + ", " + grupo(v) + "</p></div>";
+    else html = '<div class="in"><h1>' + esc(v.name) + "</h1><p>" + esc(curta(v.start) + " a " + curta(v.end)) + ", " + q + '</p><p class="rot">Saldo do caixa</p><p class="total n">' + R(c.saldo) + '</p><div class="prog"><i style="width:' + (c.ent ? Math.max(0, c.saldo / c.ent * 100) : 0) + '%"></i></div><p>' + (c.saldo > 0 ? "" : "O caixa acabou. ") + "Usados " + R(c.sai) + " de " + R(c.ent) + "</p></div>";
     if (h.dataset.h !== html) { h.dataset.h = html; h.innerHTML = html; }
   }
+  function ini(n) { var a = n.trim().split(/\s+/); return esc((a[0][0] + (a.length > 1 ? (/^\d+$/.test(a[a.length - 1]) ? a[a.length - 1].slice(0, 2) : a[a.length - 1][0]) : "")).toUpperCase()); }
+  /* Os dois tipos de dinheiro, sempre com as mesmas cores. */
+  function origens(v, filtro) {
+    var c = N.caixa(v).sai, tot = gasto(v);
+    function b(k, cls, r, val, o) { return '<button class="cx ' + cls + '" data-act="orig" data-id="' + k + '"' + (filtro ? ' aria-pressed="' + (ui.orig === k) + '"' : "") + "><span>" + r + '</span><b class="n">' + R(val) + "</b><small>" + o + "</small></button>"; }
+    return '<div class="dois origens">' + b("cx", "fundo", "Pago com o caixa", c, "Não precisa dividir") + b("ps", "pessoal", "Gastos pessoais", tot - c, tot - c ? "Para dividir" : "Nada para dividir") + "</div>";
+  }
+  function selo(e) {
+    var o = e.amount - e.fund;
+    return (e.fund ? '<span class="selo fundo">Caixa' + (o ? " " + R(e.fund) : "") + "</span>" : "") + (o ? '<span class="selo pessoal">Pessoal' + (e.fund ? " " + R(o) : "") + "</span>" : "");
+  }
+  function situacao(s) { return '<span class="v ' + (s.net < 0 ? "neg" : s.net > 0 ? "pos" : "") + '">' + (s.net ? '<span class="n">' + R(Math.abs(s.net)) + "</span><small>" + (s.net < 0 ? "precisa pagar" : "tem a receber") + "</small>" : "Em dia") + "</span>"; }
 
   function chip(act, id, txt, on) { return '<button class="chip" data-act="' + act + '" data-id="' + esc(id) + '" aria-pressed="' + !!on + '">' + txt + "</button>"; }
 
   var TELAS = {
     caixa: function (v) {
-      var c = N.caixa(v), tot = gasto(v), fora = tot - c.sai, ps = N.pagadores(v), mx = ps.length ? ps[0].total : 1;
-      var h = '<section><h2>Saldo do caixa</h2><p class="total n' + (c.saldo > 0 ? "" : " neg") + '">' + R(c.saldo) + '</p><div class="prog"><i style="width:' + (c.ent ? Math.max(0, c.saldo / c.ent * 100) : 0) + '%"></i></div><p class="s">Já saíram ' + R(c.sai) + " de " + R(c.ent) + ".</p>" +
-        (fora ? '<div class="nota">' + (c.saldo > 0 ? "" : "<b>O caixa acabou.</b> ") + "Do bolso de quem comprou: <b>" + R(fora) + "</b>. Essa parte entra no acerto.</div>" : "") +
-        '<div class="linha"><button class="b p w" data-act="pdf">Enviar relatório em PDF</button></div></section>';
-      h += "<section><h2>Quem pagou</h2>" + (ps.length ? ps.map(function (p) { return '<div class="barra"><span>' + esc(nome(v, p.id)) + '</span><b class="n">' + R(p.total) + '</b><div class="prog"><i style="width:' + p.fund / mx * 100 + '%"></i><i class="bolso" style="width:' + p.own / mx * 100 + '%"></i></div><small class="tudo">' + [p.fund ? R(p.fund) + " do caixa" : "", p.own ? R(p.own) + " do bolso" : ""].filter(Boolean).join(" e ") + "</small></div>"; }).join("") + '<p class="s">Total gasto: <b>' + R(tot) + "</b></p>" : '<div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota para fotografar o cupom, ou em Novo gasto para digitar.</p></div>') + "</section>";
+      var tot = gasto(v), ps = N.pagadores(v), mx = ps.length ? ps[0].total : 1;
+      var h = '<section><div class="atalhos"><button data-act="nota" data-id="qr">' + ic("qr") + 'Ler nota</button><button data-act="gasto" data-id="">' + ic("mais") + 'Novo gasto</button><button data-act="pdf">' + ic("pdf") + "Relatório PDF</button></div></section>";
+      h += "<section>" + origens(v) + '<p class="soma"><span>Total gasto na viagem</span><b class="n">' + R(tot) + "</b></p></section>";
+      h += "<section><h2>Quem pagou as compras</h2>" + (ps.length ? ps.map(function (p) { return '<button class="barra" data-act="perfil" data-id="' + esc(p.id) + '"><span>' + esc(nome(v, p.id)) + '</span><b class="n">' + R(p.total) + '</b><span class="prog"><i style="width:' + p.fund / mx * 100 + '%"></i><i class="bolso" style="width:' + p.own / mx * 100 + '%"></i></span><small class="tudo">' + [p.fund ? R(p.fund) + " do caixa" : "", p.own ? R(p.own) + " do bolso" : ""].filter(Boolean).join(" e ") + "</small></button>"; }).join("") : '<div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota ou em Novo gasto para começar.</p></div>') + "</section>";
       return h + '<section><h2>Dinheiro colocado no caixa</h2><ul>' + v.deposits.map(function (d) { return '<li class="it"><button class="ed" data-act="dep" data-id="' + esc(d.id) + '"><span><b>' + esc(d.note) + "</b><small>" + quando(d.date) + '</small></span><span class="n v">' + R(d.amount) + "</span></button></li>"; }).join("") + '</ul><div class="linha"><button class="b" data-act="dep" data-id="">Adicionar dinheiro</button></div></section>';
     },
     gastos: function (v) {
-      var m = {}; v.expenses.forEach(function (e) { m[e.cat] = (m[e.cat] || 0) + e.amount; });
-      var cs = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; });
-      var h = '<section><p class="s">Total gasto</p><p class="total n">' + R(gasto(v)) + "</p></section>";
-      if (!v.expenses.length) return h + '<section><div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota para fotografar o cupom, ou em Novo gasto para digitar.</p></div></section>';
-      if (cs.length > 1) h += "<section><h2>Por tipo</h2>" + cs.map(function (c) { return '<div class="barra"><span>' + cat(c) + '</span><b class="n">' + R(m[c]) + '</b><div class="prog"><i style="width:' + m[c] / m[cs[0]] * 100 + '%"></i></div></div>'; }).join("") + "</section>";
-      return h + "<section><h2>Lançamentos</h2>" + (cs.length > 1 ? '<div class="chips" role="group" aria-label="Filtrar gastos">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + "</div>" : "") + '<input class="campo" style="margin-top:12px" id="gq" type="search" placeholder="Buscar motivo ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '"><div id="res">' + gastosHTML(v) + "</div></section>";
+      var cs = CATS.map(function (c) { return c[0]; }).filter(function (c) { return v.expenses.some(function (e) { return e.cat === c; }); });
+      if (!v.expenses.length) return '<section><div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota ou em Novo gasto para começar.</p></div></section>';
+      return '<section>' + origens(v, true) + '<p class="s" style="margin-top:10px">' + (ui.orig ? "Mostrando só os gastos " + (ui.orig === "cx" ? "do caixa" : "pessoais") + ". Toque de novo para ver todos." : "Toque em um dos quadros para ver só aquele tipo.") + '</p></section><section><input class="campo" id="gq" type="search" placeholder="Buscar motivo ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '">' + (cs.length > 1 ? '<div class="chips" role="group" aria-label="Filtrar por tipo">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + "</div>" : "") + '<div id="res">' + gastosHTML(v) + "</div></section>";
     },
     itens: function (v) {
       if (!v.expenses.some(function (e) { return e.items.length; })) return '<section><div class="nota"><b>Nenhum item ainda.</b><p>Toque em Ler nota e fotografe o cupom. Os produtos aparecem aqui com valor e quem pagou.</p></div></section>';
       return '<section><input class="campo" id="iq" type="search" placeholder="Buscar produto, compra ou pessoa" aria-label="Buscar item" value="' + esc(ui.iq) + '"><div id="res">' + itensHTML(v) + "</div></section>";
     },
     acerto: function (v) {
-      var ts = N.acerto(v), ss = N.saldos(v).filter(function (s) { return (s.paid || s.share || s.sent || s.got); }), h;
-      if (!ss.length) return '<section><div class="nota"><b>Ainda não há o que dividir.</b><p>Enquanto o caixa cobrir as compras, ninguém deve nada. Quando ele acabar, aqui aparece quem paga quem.</p></div></section>';
-      h = "<section><h2>" + (ts.length ? "Para todos ficarem quites, " + (ts.length === 1 ? "falta 1 pagamento" : "faltam " + ts.length + " pagamentos") : "Todos estão quites") + '</h2><p class="s">Só entra aqui o que passou do caixa.</p>' + ts.map(function (t, k) {
-        var p = v.people.filter(function (p) { return N.unidade(v, p.id) === t.to.key && p.pix; })[0];
-        return '<div class="pg"><div class="q"><span><b>' + esc(t.from.name) + "</b> paga para <b>" + esc(t.to.name) + '</b></span><b class="n">' + R(t.amount) + '</b></div><div class="linha"><button class="b" data-act="pago" data-id="' + k + '">Marcar como pago</button>' + (p ? '<button class="b" data-act="pix" data-id="' + esc(p.id) + '">Copiar Pix</button>' : "") + "</div></div>";
-      }).join("") + '<div class="linha"><button class="b p w" data-act="mandaAcerto">Enviar acerto pelo WhatsApp</button></div></section>';
-      h += "<section><h2>Conta de cada um</h2>" + ss.sort(function (a, b) { return b.net - a.net; }).map(function (s) {
-        return '<div class="barra it"><span><b>' + esc(s.name) + "</b><br><small>Pagou " + R(s.paid + s.sent) + (s.got ? ", recebeu " + R(s.got) : "") + ". Parte na conta: " + R(s.share) + '</small></span><span class="v ' + (s.net < 0 ? "neg" : "pos") + '"><span class="n">' + R(Math.abs(s.net)) + "</span><br><small>" + (s.net < 0 ? "a pagar" : s.net > 0 ? "a receber" : "quite") + "</small></span></div>";
-      }).join("") + "</section>";
-      if (v.moves.length) h += "<section><h2>Pagamentos registrados</h2><ul>" + v.moves.slice().reverse().map(function (m) { return '<li class="it"><button class="ed" data-act="mov" data-id="' + esc(m.id) + '"><span><b>' + esc(nome(v, m.from)) + " para " + esc(nome(v, m.to)) + "</b><small>" + quando(m.date) + '</small></span><span class="n v">' + R(m.amount) + "</span></button></li>"; }).join("") + "</ul></section>";
+      var ts = N.acerto(v), ss = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), pess = gasto(v) - N.caixa(v).sai, para = {}, h;
+      h = "<section><h2>" + (ts.length ? R(pess) + " em gastos pessoais" : pess ? "Todos estão quites" : "Nada para dividir ainda") + '</h2><p class="s">' + (pess ? "Só o que saiu do bolso de alguém é dividido. O caixa não entra." : "Enquanto o caixa cobrir as compras, ninguém deve nada.") + " Toque em um nome para ver a conta da pessoa.</p><ul class=\"perfis\">" + ss.map(function (s) { return '<li><button class="ed" data-act="perfil" data-id="' + esc(s.rep) + '"><i class="av" aria-hidden="true">' + ini(s.name) + "</i><span><b>" + esc(s.name) + "</b></span>" + situacao(s) + "</button></li>"; }).join("") + "</ul></section>";
+      if (ts.length) {
+        ts.forEach(function (t, i) { (para[t.to.key] = para[t.to.key] || []).push([t, i]); });
+        h += '<section><h2>Quem paga quem</h2><p class="s">' + (ts.length === 1 ? "Falta 1 pagamento" : "Faltam " + ts.length + " pagamentos") + " para todos ficarem quites.</p>" + Object.keys(para).map(function (k) { return '<div class="recebe"><p><b>' + esc(para[k][0][0].to.name) + ' recebe</b><b class="n">' + R(para[k].reduce(function (a, t) { return a + t[0].amount; }, 0)) + "</b></p>" + pagtos(v, para[k], "from") + "</div>"; }).join("") + '<div class="linha"><button class="b p" data-act="pdfDivisao">PDF da divisão</button><button class="b" data-act="mandaAcerto">Enviar pelo WhatsApp</button></div></section>';
+      }
+      if (v.moves.length) h += "<section><h2>Pagamentos já feitos</h2><ul>" + v.moves.slice().reverse().map(function (m) { return '<li class="it"><button class="ed" data-act="mov" data-id="' + esc(m.id) + '"><span><b>' + esc(nome(v, m.from)) + " para " + esc(nome(v, m.to)) + "</b><small>" + quando(m.date) + '</small></span><span class="n v">' + R(m.amount) + "</span></button></li>"; }).join("") + "</ul></section>";
       return h;
     },
     grupo: function (v) {
@@ -133,15 +130,23 @@
       return h + '<section><h2>Backup</h2><p class="s">Os dados ficam só neste celular. Guarde uma cópia antes de limpar o navegador ou trocar de aparelho. O backup do Caixa de Viagem também entra aqui, sem apagar esta viagem.</p><div class="linha"><button class="b" data-act="baixa">Salvar arquivo</button><button class="b" data-act="copia">Copiar como texto</button><button class="b" data-act="restaura">Restaurar</button><button class="b" data-act="csv">Planilha de gastos</button></div></section>';
     }
   };
+  /* Linhas de pagamento; lado diz qual nome aparece: quem paga ("from") ou quem recebe ("to"). */
+  function pagtos(v, a, lado) {
+    return "<ul>" + a.map(function (x) {
+      var t = x[0], p = lado === "to" && pixDe(v, t.to.key);
+      return '<li><span>' + (lado === "from" ? "de " : "para ") + "<b>" + esc(t[lado].name) + '</b></span><b class="n">' + R(t.amount) + '</b><button type="button" class="b" data-act="pago" data-id="' + x[1] + '" aria-label="Marcar como pago: ' + esc(t.from.name) + " para " + esc(t.to.name) + '">Já pagou</button>' + (p ? '<button type="button" class="b pix" data-act="pix" data-id="' + esc(p.id) + '">Copiar Pix de ' + esc(t.to.name) + "</button>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function pixDe(v, k) { return v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === k; })[0]; }
+  function listaItens(a) { return '<ul class="itens">' + a.map(function (i) { return "<li><span><b>" + esc(i.name) + "</b><small>" + num(i.qty) + " " + esc(i.unit) + '</small></span><span class="n v">' + R(i.total) + "</span></li>"; }).join("") + "</ul>"; }
   function gastosHTML(v) {
     var q = liso(ui.gq), d = "";
-    var a = v.expenses.filter(function (e) { return (!ui.gcat || e.cat === ui.gcat) && (!q || liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
+    var a = v.expenses.filter(function (e) { return (!ui.gcat || e.cat === ui.gcat) && (!ui.orig || (ui.orig === "cx" ? e.fund : e.amount > e.fund)) && (!q || liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
     if (!a.length) return '<p class="s" style="margin-top:14px">Nenhum gasto com esse filtro.</p>';
     return "<ul>" + a.map(function (e) {
       var c = "";
       if (e.date !== d) { d = e.date; c = '<li style="display:flex;justify-content:space-between;margin-top:20px"><b>' + quando(d) + '</b><small class="n">' + R(a.reduce(function (s, x) { return s + (x.date === d ? x.amount : 0); }, 0)) + "</small></li>"; }
-      var qs = e.parts ? N.quemDivide(v, e).length : 0;
-      return c + '<li class="it"><button class="ed" data-act="gasto" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou" + (e.fund === e.amount ? ", do caixa" : (e.fund ? ", " + R(e.amount - e.fund) + " do bolso" : ", do bolso") + (e.parts === "beb" ? ", entre quem bebe" : qs ? ", entre " + pl(qs, "pessoa", "pessoas") : ", entre todos")) + (e.items.length ? ". " + pl(e.items.length, "item", "itens") : "") + '</small></span><span class="n v">' + R(e.amount) + "</span></button></li>";
+      return c + '<li class="it"><button class="ed" data-act="ver" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + (e.items.length ? '<small class="vi">Ver ' + pl(e.items.length, "item", "itens") + "</small>" : "") + '</span><span class="n v">' + R(e.amount) + "</span></button></li>";
     }).join("") + "</ul>";
   }
   function itensHTML(v) {
@@ -149,7 +154,7 @@
     var h = v.expenses.filter(function (e) { return e.items.length; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; }).map(function (e) {
       var tudo = liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1, a = e.items.filter(function (i) { return tudo || liso(i.name).indexOf(q) > -1; }); if (!a.length) return "";
       a.forEach(function (i) { soma += i.total; n++; });
-      return '<section><button class="sec" data-act="gasto" data-id="' + esc(e.id) + '"><span><b class="nm">' + esc(e.desc) + "</b><small>" + quando(e.date) + ", " + esc(nome(v, e.payer)) + ' pagou</small></span><b class="n">' + R(e.amount) + "</b></button><ul>" + a.map(function (i) { return '<li class="it ed"><span><b>' + esc(i.name) + "</b><small>" + num(i.qty) + " " + esc(i.unit) + '</small></span><span class="n v">' + R(i.total) + "</span></li>"; }).join("") + "</ul></section>";
+      return '<details class="compra"' + (q ? " open" : "") + '><summary><span><b class="nm">' + esc(e.desc) + "</b><small>" + quando(e.date) + ", " + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + '<small class="vi">Visualizar ' + pl(a.length, "item comprado", "itens comprados") + '</small></span><b class="n">' + R(e.amount) + "</b></summary>" + listaItens(a) + "</details>";
     }).join("");
     return h ? '<p class="s" style="margin:14px 0 20px">' + pl(n, "item", "itens") + ", " + R(soma) + "</p>" + h : '<p class="s" style="margin-top:14px">Nenhum item com essa busca.</p>';
   }
@@ -157,7 +162,7 @@
     var v = V(), f = document.activeElement, k = f && f.dataset && f.dataset.act ? [f.dataset.act, f.dataset.id] : null, fid = f && f.id;
     hero(v); $("tela").innerHTML = TELAS[ui.aba](v);
     $("nav").innerHTML = ABAS.map(function (a) { return '<button data-act="aba" data-id="' + a[0] + '"' + (a[0] === ui.aba ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true">' + a[2] + "</svg>" + a[1] + "</button>"; }).join("");
-    var h = ui.aba === "caixa" || ui.aba === "gastos" || ui.aba === "itens" ? '<button class="mais claro" data-act="nota">Ler nota</button><button class="mais" data-act="gasto" data-id="">Novo gasto</button>' : "";
+    var h = ui.aba === "gastos" || ui.aba === "itens" ? '<button class="mais claro" data-act="nota" data-id="qr">Ler nota</button><button class="mais" data-act="gasto" data-id="">Novo gasto</button>' : "";
     $("acoes").innerHTML = "<div>" + h + "</div>";
     if (k) [].some.call(document.querySelectorAll("[data-act=" + k[0] + "]"), function (b) { if (b.dataset.id === k[1]) { b.focus({ preventScroll: true }); return true; } });
     else if (fid && $(fid) && $(fid) !== document.activeElement) $(fid).focus({ preventScroll: true });
@@ -166,7 +171,7 @@
   /* ---------- Folha de edição ---------- */
   var folha = $("folha");
   function abre(tit, html, salvar) {
-    avisa(""); delete folha.dataset.firme;
+    avisa(""); delete folha.dataset.firme; delete folha.dataset.perfil;
     folha.innerHTML = '<form novalidate autocomplete="off"><div class="top"><h2 id="folhaT">' + esc(tit) + '</h2><button type="button" class="x" data-act="fechaFolha" aria-label="Fechar">×</button></div>' + html + "</form>";
     if (!folha.open) folha.showModal();
     folha.scrollTop = 0;
@@ -188,13 +193,13 @@
     var sel = {}; (e ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
     var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
     var f = abre(e ? "Editar gasto" : "Novo gasto",
-      '<div class="ler"><b>Nota fiscal</b><p class="s">' + (e && its.length ? "Precisa completar? Fotografe a parte que faltou." : "Fotografe de perto, reta e com luz. Nota comprida ou letra miúda? Fotografe só o QR Code: ele abre a lista exata, com internet.") + '</p><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Da galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b" id="nok">Ler texto</button></div></div><p id="nst" class="s" role="status"></p></div>' +
+      '<div class="ler"><b>Nota fiscal</b><p class="s">O QR Code fica no fim da nota e traz a lista exata.</p><div id="cam" hidden><video id="vid" playsinline muted></video><p>Aponte para o QR Code da nota</p><button type="button" class="b" id="camx">Fechar câmera</button></div><button type="button" class="b p w" id="nqr">' + ic("qr") + 'Ler QR Code</button><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b p" id="nok">Ler texto</button></div></div><div id="nst" class="s" role="status"></div></div>' +
       dinheiro("ga", "Valor", e ? e.amount : null) +
       '<label class="f">Motivo<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : "") + '"></label>' +
       '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
       '<div class="f">Tipo<div class="chips" role="radiogroup" aria-label="Tipo" id="gc"></div></div>' +
       '<div class="f">De onde saiu o dinheiro<div class="chips" role="radiogroup" aria-label="De onde saiu o dinheiro" id="gorigem"></div><small id="gx" role="status"></small></div>' +
-      '<div class="f" id="gdv">Dividir o que saiu do bolso<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
+      '<div class="f" id="gdv">Dividir o gasto pessoal entre<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
       '<label class="f">Data<input class="campo" id="gt" type="date" value="' + (e ? e.date : N.hoje()) + '"></label>' +
       '<div class="f">Itens comprados<div id="gi"></div><small id="gs"></small><div class="linha"><button type="button" class="b" id="gmais">Adicionar item</button></div></div>' +
       bot(e ? "Salvar gasto" : "Adicionar gasto", e ? '<button type="button" class="b d" id="gdel">Excluir gasto</button>' : ""),
@@ -215,7 +220,7 @@
         var o = { amount: a, desc: d, payer: p, date: t, cat: c, fund: fund, parts: modo === "todos" || !ids.length && modo === "esc" ? null : modo === "beb" ? "beb" : ids, items: N.limpaItens(itens), key: chave };
         ui.pagou = p; folha.close();
         muda(function (v) { if (e) Object.assign(acha(v.expenses, id), o); else v.expenses.push(Object.assign({ id: N.uid(), created: Date.now() }, o)); },
-          (e ? "Gasto salvo. " : "") + (fund === a ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - fund) + " ficaram no bolso de " + nome(v, p) : R(a) + " do bolso de " + nome(v, p)));
+          (e ? "Gasto salvo. " : "") + (fund === a ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - fund) + " viraram gasto pessoal de " + nome(v, p) : R(a) + ", gasto pessoal de " + nome(v, p)));
       });
 
     function radios(alvo, a, on, fn) {
@@ -224,12 +229,12 @@
     }
     function origem() {
       var a = N.centavos($("ga").value) || 0, livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
-      $("gx").textContent = usa === "bolso" ? "O caixa não muda. O valor entra no acerto." : !livre ? "O caixa está zerado. O valor sai do bolso de " + p + " e entra no acerto." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? "Depois deste gasto, o caixa fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " ficam no bolso de " + p + " e entram no acerto.";
+      $("gx").textContent = usa === "bolso" ? "O caixa não muda. O valor entra na divisão." : !livre ? "O caixa está zerado. Vira gasto pessoal de " + p + " e entra na divisão." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? "Depois deste gasto, o caixa fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " viram gasto pessoal de " + p + " e entram na divisão.";
       $("gdv").hidden = a > 0 && fund === a;
     }
     function pinta() {
       radios("gc", CATS, c, function (k) { c = k; if (!mexeu) modo = k === "beb" ? "beb" : "todos"; if (!mexeuUsa) usa = k === "merc" || k === "beb" ? "caixa" : "bolso"; pinta(); });
-      radios("gorigem", [["caixa", "Caixa primeiro"], ["bolso", "Só do bolso"]], usa, function (k) { usa = k; mexeuUsa = true; pinta(); });
+      radios("gorigem", [["caixa", "Dinheiro do caixa"], ["bolso", "Gasto pessoal"]], usa, function (k) { usa = k; mexeuUsa = true; pinta(); });
       radios("gm", [["todos", "Todos"], ["beb", "Quem bebe"], ["esc", "Escolher pessoas"]], modo, function (k) { modo = k; mexeu = true; pinta(); });
       $("gq2").innerHTML = modo === "esc" ? '<div class="chips">' + v.people.map(function (p) { return '<button type="button" class="chip" aria-pressed="' + !!sel[p.id] + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>"; }).join("") + "</div>" : "";
       pega($("gq2"), "[data-p]", function (b) { b.onclick = function () { sel[b.dataset.p] = !sel[b.dataset.p]; b.setAttribute("aria-pressed", sel[b.dataset.p]); }; });
@@ -255,25 +260,62 @@
       if (r.total > 0) $("ga").value = campoR(r.total); else if (!$("ga").value.trim() && s > 0) $("ga").value = campoR(s);
       if (!$("gd").value.trim() && r.items.length) $("gd").value = "Mercado";
       if (r.qr && r.qr.key) chave = r.qr.key;
+      if (r.date) $("gt").value = r.date;
       pintaItens(); origem();
     }
     function estado(t, qr) {
       $("nst").textContent = t;
       if (chave && v.expenses.some(function (x) { return x.key === chave && x.id !== id; })) { var b = document.createElement("b"); b.className = "neg"; b.textContent = " Atenção: esta nota já foi lançada."; $("nst").appendChild(b); }
-      if (qr) { var a = document.createElement("a"); a.href = qr.url; a.target = "_blank"; a.rel = "noopener"; a.className = "b"; a.textContent = "Abrir nota oficial"; var p = document.createElement("p"); p.textContent = "Para a lista exata, com internet: abra a nota oficial, copie todo o texto da página e volte em Colar texto."; $("nst").appendChild(p); $("nst").appendChild(a); }
+      if (qr) {
+        $("nst").insertAdjacentHTML("beforeend", '<ol class="passos"><li><a class="b p w" target="_blank" rel="noopener" href="' + esc(qr.url) + '">Abrir nota oficial</a><small>Na página, segure o dedo no texto, toque em Selecionar tudo e em Copiar.</small></li><li><button type="button" class="b w" id="nvolta">Já copiei, colocar os itens</button></li></ol>');
+        $("nvolta").onclick = function () {
+          function manual() { $("ncx").hidden = false; $("ntx").focus(); }
+          try { navigator.clipboard.readText().then(function (t) { if (!vivo()) return; if (NOTA.lerTexto(t).items.length) texto(t); else manual(); }, manual); } catch (e) { manual(); }
+        };
+      }
     }
+    function vivo() { return f.isConnected; }
+    function texto(t) {
+      var r = NOTA.lerTexto(t); if (!r.items.length) { $("ntx").focus(); return avisaTexto("Não achei itens neste texto. Copie a página inteira da nota, do nome do mercado até o total."); }
+      its = []; recebe(r); $("ntx").value = ""; $("ncx").hidden = true; avisaTexto(""); estado(pl(r.items.length, "item lido", "itens lidos") + " do texto. Eles trocaram os itens que estavam aqui.");
+    }
+    function avisaTexto(t) { var x = f.querySelector(".ntx"); if (x) x.remove(); if (t) $("ncx").insertAdjacentHTML("beforeend", '<p class="ntx neg" role="alert">' + t + "</p>"); }
+    /* QR Code pela câmera */
+    var fluxo = null, pausa;
+    function paraCam() { clearTimeout(pausa); if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); }); fluxo = null; if (vivo()) { $("cam").hidden = true; $("nqr").hidden = false; } }
+    function abreCam() {
+      var md = navigator.mediaDevices, c = document.createElement("canvas"); if (lendo || fluxo) return;
+      if (!md || !md.getUserMedia) return estado("A câmera não abre direto aqui. Toque em Tirar foto e fotografe só o QR Code.");
+      $("nst").textContent = "Abrindo a câmera"; $("nqr").disabled = true;
+      md.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (s) {
+        if (!vivo()) return s.getTracks().forEach(function (t) { t.stop(); });
+        fluxo = s; $("nqr").disabled = false; $("nst").textContent = ""; $("nqr").hidden = true; $("cam").hidden = false; var vd = $("vid"); vd.srcObject = s; vd.play().catch(function () {});
+        (function olha() {
+          if (!vivo()) return paraCam(); if (!fluxo) return;
+          var q = null; try { q = NOTA.qrNoVideo(vd, c); } catch (e) {}
+          if (q && q.url) { paraCam(); return achou(q); }
+          if (q) $("nst").textContent = "Este QR Code não é de nota fiscal. Procure o que fica no fim do cupom.";
+          pausa = setTimeout(olha, 150);
+        })();
+      }, function () { if (!vivo()) return; $("nqr").disabled = false; estado("Não consegui abrir a câmera. Libere a câmera para este app, ou toque em Tirar foto e fotografe só o QR Code."); });
+    }
+    function achou(q) {
+      folha.dataset.firme = "1"; if (q.key) chave = q.key; if (!$("gd").value.trim()) $("gd").value = "Mercado"; $("nst").textContent = "Nota encontrada. Buscando os itens";
+      NOTA.buscaQR(q.url).then(function (r) { if (!vivo()) return; its = []; recebe(r); estado(pl(r.items.length, "item lido", "itens lidos") + " da nota oficial."); }, function () { if (vivo()) estado("Nota encontrada. Faltam dois passos:", q); });
+    }
+    folha.addEventListener("close", paraCam, { once: true });
+    $("nqr").onclick = abreCam; $("camx").onclick = $("nf1").onclick = $("nf2").onclick = paraCam;
     function fotos(lista) {
-      lista = [].slice.call(lista); if (!lista.length || lendo) return;
+      lista = [].slice.call(lista); if (!lista.length || lendo) return; paraCam();
       lendo = true; folha.dataset.firme = "1"; f.classList.add("lendo"); pega(f, ".ler input,.ler button", function (x) { x.disabled = true; });
       var n = 0, qr = null, erros = [], total = lista.length;
-      function vivo() { return f.isConnected; }
       function diz(t) { if (vivo()) $("nst").textContent = (total > 1 ? "Foto " + (total - lista.length) + " de " + total + ". " : "") + t; }
       function prox() {
         if (!vivo()) return;
         var a = lista.shift();
         if (!a) {
           lendo = false; f.classList.remove("lendo"); pega(f, ".ler input,.ler button", function (x) { x.disabled = false; }); $("nf1").value = $("nf2").value = "";
-          return estado(n ? pl(n, "item lido", "itens lidos") + (total > 1 ? " no formulário" : "") + ". Confira os nomes e valores abaixo antes de salvar." : qr ? "QR Code encontrado." : erros[0] || "Não achei itens nesta foto. Tente mais perto e com mais luz, ou digite o valor.", qr);
+          return estado(n ? pl(n, "item lido", "itens lidos") + (total > 1 ? " no formulário" : "") + ". Confira os nomes e valores abaixo antes de salvar." : qr ? "Nota encontrada. Faltam dois passos:" : erros[0] || "Não achei itens nesta foto. Tente mais perto e com mais luz, ou digite o valor.", qr);
         }
         NOTA.lerFoto(a, diz).then(function (r) { if (!vivo()) return; qr = r.qr || qr; if (r.erro) erros.push(r.erro); recebe(r); if (r.items.length) n = its.length; prox(); }, function (x) { erros.push(x && x.msg || "Não consegui ler esta foto."); prox(); });
       }
@@ -281,14 +323,11 @@
     }
     $("nf1").onchange = $("nf2").onchange = function () { fotos(this.files); };
     $("ncola").onclick = function () { $("ncx").hidden = false; $("ntx").focus(); };
-    $("nok").onclick = function () {
-      var r = NOTA.lerTexto($("ntx").value); if (!r.items.length) return estado("Não achei itens neste texto. Copie a página inteira da nota, do nome do mercado até o total.");
-      its = []; recebe(r); $("ntx").value = ""; $("ncx").hidden = true; estado(pl(r.items.length, "item lido", "itens lidos") + " do texto. Eles trocaram os itens que estavam aqui.");
-    };
+    $("nok").onclick = function () { texto($("ntx").value); };
     $("gmais").onclick = function () { its.push({ name: "", qty: 1, unit: "un", total: NaN }); pintaItens(); $("in" + (its.length - 1)).focus(); };
     $("ga").oninput = function () { origem(); somaItens(); }; $("gp").onchange = origem;
     pinta(); pintaItens();
-    if (!e && !ler) $("ga").focus();
+    if (ler) abreCam(); else if (!e) $("ga").focus();
     if ($("gdel")) $("gdel").onclick = function () { folha.close(); muda(function (v) { v.expenses = v.expenses.filter(function (x) { return x.id !== id; }); }, "Gasto excluído"); };
   }
   function editaDeposito(id) {
@@ -303,6 +342,25 @@
     if (d) $("ddel").onclick = function () { if (N.caixa(V()).saldo < d.amount) return erro(f, "Parte deste dinheiro já foi gasta, então ele não pode sair do caixa."); folha.close(); muda(function (v) { v.deposits = v.deposits.filter(function (x) { return x.id !== id; }); }, "Dinheiro retirado do caixa"); };
   }
 
+  /* ---------- Detalhe da compra e conta de cada pessoa ---------- */
+  function verGasto(id) {
+    var v = V(), e = acha(v.expenses, id), o = e.amount - e.fund, d = N.dividir(v, e), n = Object.keys(d).filter(function (k) { return d[k]; }), par = n.length ? Math.max.apply(null, n.map(function (k) { return d[k]; })) : 0;
+    abre(e.desc, '<p class="total n">' + R(e.amount) + '</p><p class="s">' + esc(nome(v, e.payer)) + " pagou, " + quando(e.date).toLowerCase() + ", " + cat(e.cat).toLowerCase() + '</p><div class="nota">' + (e.fund ? '<p class="lin"><span class="selo fundo">Caixa</span><b class="n">' + R(e.fund) + "</b></p>" : "") + (o ? '<p class="lin"><span class="selo pessoal">Pessoal</span><b class="n">' + R(o) + '</b></p><p class="s">' + (n.length === 1 ? "Fica só para " + esc(nome(v, n[0])) + "." : "Dividido entre " + n.length + " pessoas, até " + R(par) + " para cada.") + "</p>" : '<p class="s">Saiu tudo do caixa. Não precisa dividir.</p>') + "</div>" +
+      (e.items.length ? '<h2 style="margin-top:26px">' + pl(e.items.length, "item comprado", "itens comprados") + "</h2>" + listaItens(e.items) : '<p class="s" style="margin-top:18px">Esta compra não tem lista de itens.</p>') + '<div class="linha fixa"><button type="button" class="b w" data-act="gasto" data-id="' + esc(id) + '">Editar gasto</button></div>');
+  }
+  function perfil(id) {
+    var v = V(), x = N.extrato(v, id), s = x.s, n = s.net, par = v.people.filter(function (p) { return N.unidade(v, p.id) === s.key; });
+    function lin(r, val, cls) { return '<p class="lin"><span>' + r + '</span><b class="n ' + (cls || "") + '">' + val + "</b></p>"; }
+    abre(s.name, (par.length > 1 ? '<p class="s">Conta junta de ' + esc(par.map(function (p) { return p.name; }).join(", ")) + "</p>" : "") +
+      '<div class="resultado ' + (n < 0 ? "pessoal" : "fundo") + '"><span>' + (n < 0 ? "Precisa pagar" : n > 0 ? "Tem a receber" : "Está em dia") + '</span><b class="n">' + R(Math.abs(n)) + "</b></div>" +
+      (x.paga.length ? '<h2 class="h">Para quem pagar</h2><div class="recebe">' + pagtos(v, x.paga.map(function (t) { return [t, t.i]; }), "to") + "</div>" : "") +
+      (x.recebe.length ? '<h2 class="h">De quem vai receber</h2><div class="recebe">' + pagtos(v, x.recebe.map(function (t) { return [t, t.i]; }), "from") + "</div>" : "") +
+      '<h2 class="h">Como chegamos nesse valor</h2><div class="nota">' + lin("Parte dos gastos divididos", R(s.share), "neg") + lin("Já pagou do próprio bolso", R(s.paid), "pos") + (s.sent ? lin("Já pagou para outras pessoas", R(s.sent), "pos") : "") + (s.got ? lin("Já recebeu", R(s.got), "neg") : "") + '<hr>' + lin("<b>" + (n < 0 ? "Falta pagar" : n > 0 ? "Falta receber" : "Resultado") + "</b>", R(Math.abs(n))) + "</div>" +
+      (x.gastos.length ? '<h2 class="h">Gastos que entram na conta</h2><ul>' + x.gastos.map(function (g) { return '<li class="it"><button type="button" class="ed" data-act="ver" data-id="' + esc(g.e.id) + '"><span><b>' + esc(g.e.desc) + "</b><small>" + R(g.e.amount - g.e.fund) + " entre " + pl(g.n, "pessoa", "pessoas") + ", " + esc(nome(v, g.e.payer)) + ' pagou</small></span><span class="v"><span class="n">' + R(g.parte) + "</span><small>parte</small></span></button></li>"; }).join("") + "</ul>" : "") +
+      (x.fundo ? '<p class="s" style="margin-top:18px">Também fez ' + R(x.fundo) + " em compras com o dinheiro do caixa. Isso não entra na divisão.</p>" : "") +
+      '<div class="linha"><button type="button" class="b p w" data-act="mandaPerfil" data-id="' + esc(id) + '">Enviar esta conta</button><button type="button" class="b w" data-act="pessoa" data-id="' + esc(s.rep) + '">Editar família e Pix</button></div>');
+    folha.dataset.perfil = id;
+  }
   function editaPessoa(id) {
     var v = V(), p = acha(v.people, id), gs = {}; v.people.forEach(function (x) { if (x.group) gs[x.group] = 1; });
     var f = abre(p.name, '<label class="f">Família ou casal<input class="campo" id="pg" list="fams" maxlength="40" placeholder="Família da Ana" value="' + esc(p.group) + '"><small>Quem tiver o mesmo nome aqui acerta as contas junto.</small></label><datalist id="fams">' + Object.keys(gs).map(function (g) { return '<option value="' + esc(g) + '">'; }).join("") + "</datalist>" +
@@ -343,6 +401,11 @@
     else { folha.close(); vai(); }
   }
 
+  function pdf(so) {
+    var v = V(), b, n; try { n = RELATORIO.nome(v, new Date(), so) + ".pdf"; b = RELATORIO(v, R, cat, so); } catch (e) { return avisa("Não consegui gerar o PDF. Feche e abra o app de novo."); }
+    arquivo(n, b, "application/pdf");
+  }
+
   /* ---------- Ações ---------- */
   /* Quando a lista sobe, o segundo toque de um toque duplo cairia na linha seguinte. */
   var ultimo = 0;
@@ -350,15 +413,22 @@
   var ACT = {
     aba: function (id) { ui.aba = id; avisa(""); render(); scrollTo(0, 0); },
     fechaFolha: function () { folha.close(); },
-    nota: function () { editaGasto("", true); }, dep: editaDeposito, gasto: function (id) { editaGasto(id); },
-    pdf: function () { var v = V(), b; try { b = RELATORIO(v, R, cat); } catch (e) { return avisa("Não consegui gerar o PDF. Feche e abra o app de novo."); } arquivo("relatorio-" + (liso(v.name).replace(/[^a-z0-9]+/g, "-") || "viagem") + "-" + N.hoje() + ".pdf", b, "application/pdf"); },
+    nota: function () { editaGasto("", true); }, dep: editaDeposito, ver: verGasto, perfil: perfil,
+    gasto: function (id) { editaGasto(id); },
+    orig: function (k) { var ja = ui.aba === "gastos"; ui.orig = ja && ui.orig === k ? "" : k; ui.gcat = ""; ui.aba = "gastos"; render(); if (!ja) scrollTo(0, 0); },
+    pdf: function () { pdf(); }, pdfDivisao: function () { pdf("divisao"); },
+    mandaPerfil: function (id) {
+      var v = V(), x = N.extrato(v, id), s = x.s;
+      envia("*" + s.name + ", viagem " + v.name + "*\n" + (s.net < 0 ? "Precisa pagar: " : s.net > 0 ? "Tem a receber: " : "Está em dia: ") + R(Math.abs(s.net)) + "\n\nParte dos gastos divididos: " + R(s.share) + "\nJá pagou do próprio bolso: " + R(s.paid) + (s.sent ? "\nJá pagou para outras pessoas: " + R(s.sent) : "") + (s.got ? "\nJá recebeu: " + R(s.got) : "") + (x.paga.length || x.recebe.length ? "\n" : "") +
+        x.paga.map(function (t) { var p = pixDe(v, t.to.key); return "\n- Pagar " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("") + x.recebe.map(function (t) { return "\n- Receber " + R(t.amount) + " de " + t.from.name; }).join(""));
+    },
     gcat: function (id) { ui.gcat = id; render(); },
-    pago: function (k) { if (repetido()) return; muda(function (v) { var t = N.acerto(v)[+k]; v.moves.push({ id: N.uid(), from: t.from.rep, to: t.to.rep, amount: t.amount, date: N.hoje(), kind: "acerto" }); }, "Pagamento registrado"); },
+    pago: function (k) { if (repetido()) return; muda(function (v) { var t = N.acerto(v)[+k]; v.moves.push({ id: N.uid(), from: t.from.rep, to: t.to.rep, amount: t.amount, date: N.hoje(), kind: "acerto" }); }, "Pagamento registrado"); if (folha.open && folha.dataset.perfil) { var a = $("aviso").textContent; perfil(folha.dataset.perfil); if (a) folha.querySelector("form").insertAdjacentHTML("afterbegin", '<p class="feito" role="status">Pagamento registrado</p>'); } },
     mov: function (id) { var v = V(), m = acha(v.moves, id); confirma("Excluir este pagamento?", nome(v, m.from) + " para " + nome(v, m.to) + ", " + R(m.amount) + ". O acerto será recalculado.", "Excluir pagamento", function () { muda(function (v) { v.moves = v.moves.filter(function (x) { return x.id !== id; }); }, "Pagamento excluído"); }); },
     pix: function (id) { copia(acha(V().people, id).pix, "Chave Pix copiada"); },
     mandaAcerto: function () {
       var v = V(), ts = N.acerto(v);
-      envia("*Acerto da viagem, " + v.name + "*\nTotal gasto: " + R(gasto(v)) + "\nSaldo do caixa: " + R(N.caixa(v).saldo) + "\n\n" + (ts.length ? ts.map(function (t) { var p = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === t.to.key; })[0]; return "- " + t.from.name + " paga " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("\n") : "Todos estão quites."));
+      envia("*Divisão da viagem, " + v.name + "*\nGastos pessoais para dividir: " + R(gasto(v) - N.caixa(v).sai) + "\nSaldo do caixa: " + R(N.caixa(v).saldo) + "\n\n" + (ts.length ? ts.map(function (t) { var p = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === t.to.key; })[0]; return "- " + t.from.name + " paga " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("\n") : "Todos estão quites."));
     },
     pessoa: editaPessoa,
     maisPessoa: function (k) { muda(function (v) { var b = k ? "Criança " : "Adulto ", n = 1; while (v.people.some(function (p) { return p.name === b + n; })) n++; v.people.push(N.pessoa(b + n, k)); }, k ? "Criança adicionada" : "Adulto adicionado"); },
