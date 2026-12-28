@@ -1,9 +1,9 @@
-/* Regras do app, sem tela: datas, quantidades, divisão, acerto e importação. Valores sempre em centavos. */
+/* Regras do app, sem tela: datas, caixa, divisão, acerto e backup. Valores sempre em centavos.
+   Gasto: { amount, payer, fund } onde fund é a parte paga com o dinheiro do caixa.
+   Só o que passa do caixa (amount - fund) entra na divisão entre as pessoas. */
 (function (g) {
   "use strict";
-  var D = g.DADOS || (typeof require !== "undefined" ? require("./dados.js") : null);
-  var CAIXA = "caixa";
-  var n = 0;
+  var CAIXA_INICIAL = 159200, n = 0;
   function uid() { return Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 7); }
   function p2(x) { return (x < 10 ? "0" : "") + x; }
   function iso(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
@@ -25,49 +25,27 @@
     var v = Math.round(parseFloat(s) * 100);
     return v <= 1e8 ? v : NaN; // acima de 1 milhão é engano, como colar a chave da nota
   }
-  /* quantidade: vírgula ou ponto são sempre decimais */
-  function numero(str) { var v = parseFloat(String(str).replace(",", ".")); return isFinite(v) && v >= 0 ? v : NaN; }
 
   function pessoa(nome, kid) { return { id: uid(), name: nome, kid: !!kid, drinks: !kid, group: "", pix: "" }; }
-  /* Sem 31/12 ou 1/1 no período, saem a ceia e o churrasco (itens por refeição única). */
-  function itensBase(v) {
-    var r = [], festa = false;
-    for (var k = 0; k < dias(v); k++) if (D.FESTA[soma(v.start, k).slice(5)]) festa = true;
-    D.SECOES.forEach(function (s) {
-      D.LISTA[s[0]].forEach(function (i) {
-        if (!festa && (s[0] === "ceia" || i[4] === "p" || i[4] === "bp")) return;
-        r.push({ id: uid(), name: i[0], sec: s[0], base: i[1], unit: i[2], step: i[3], scale: i[4], phase: i[5], est: Math.round(i[6] * 100), qty: null, paid: null, done: false, billed: null });
-      });
-    });
-    return r;
-  }
+  function deposito(valor, data, nota) { return { id: uid(), amount: valor, date: data, note: nota }; }
   function novaViagem(o) {
     var ps = [], i;
     for (i = 1; i <= o.adults; i++) ps.push(pessoa("Adulto " + i, false));
     for (i = 1; i <= o.kids; i++) ps.push(pessoa("Criança " + i, true));
-    return { id: uid(), name: o.name, start: o.start, end: o.end, currency: "BRL", kidShare: 0, people: ps, items: itensBase(o), expenses: [], moves: [], menu: {} };
+    return { id: uid(), name: o.name, start: o.start, end: o.end, currency: "BRL", kidShare: 0, people: ps, deposits: o.fund ? [deposito(o.fund, o.start, "Caixa inicial")] : [], expenses: [], moves: [] };
   }
 
-  function quantidade(v, it) {
-    if (it.qty != null) return it.qty;
-    var ad = 0, kid = 0, beb = 0;
-    v.people.forEach(function (p) { if (p.kid) kid++; else { ad++; if (p.drinks) beb++; } });
-    var porc = (ad + kid / 2) / 14, d = dias(v) / 7;
-    var f = { d: porc * d, p: porc, b: beb / 13 * d, bp: beb / 13, f: 1 }[it.scale];
-    if (f == null) f = 1;
-    var st = it.step || 1;
-    return Math.max(0, Math.round(Math.ceil(it.base * f / st - 1e-9) * st * 1000) / 1000);
+  function caixa(v) {
+    var ent = 0, sai = 0;
+    v.deposits.forEach(function (d) { ent += d.amount; });
+    v.expenses.forEach(function (e) { sai += e.fund; });
+    return { ent: ent, sai: sai, saldo: ent - sai };
   }
-  function custo(v, it) { return it.paid != null ? it.paid : Math.round(quantidade(v, it) * (it.est || 0)); }
-
-  function cardapio(v) {
-    var r = [], k = 0;
-    for (var i = 0, t = dias(v); i < t; i++) {
-      var dt = soma(v.start, i), f = D.FESTA[dt.slice(5)];
-      r.push({ date: dt, meals: v.menu[dt] || f || D.DIAS[k % D.DIAS.length] });
-      if (!f) k++;
-    }
-    return r;
+  /* Quanto do gasto o caixa cobre. Ao editar, o que o próprio gasto já usava volta a ficar livre. */
+  function cobre(v, valor, id) {
+    var livre = caixa(v).saldo;
+    v.expenses.forEach(function (e) { if (e.id === id) livre += e.fund; });
+    return Math.max(0, Math.min(valor, livre));
   }
 
   function quemDivide(v, e) {
@@ -75,15 +53,15 @@
     if (e.parts === "beb") return v.people.filter(function (p) { return p.drinks && !p.kid; });
     return v.people;
   }
-  /* Divide em centavos inteiros: a soma das partes é sempre igual ao total. */
+  /* Divide a parte fora do caixa em centavos inteiros: a soma é sempre igual ao total. */
   function dividir(v, e) {
-    var ps = quemDivide(v, e); if (!ps.length) ps = v.people;
+    var val = e.amount - (e.fund || 0), ps = quemDivide(v, e); if (!ps.length) ps = v.people;
     var w = ps.map(function (p) { return p.kid ? v.kidShare : 1; });
     var tot = w.reduce(function (a, b) { return a + b; }, 0);
     if (!tot) { w = ps.map(function () { return 1; }); tot = ps.length; }
-    var r = {}, falta = e.amount, resto = [];
+    var r = {}, falta = val, resto = [];
     ps.forEach(function (p, i) {
-      var x = e.amount * w[i] / tot, c = Math.floor(x + 1e-9);
+      var x = val * w[i] / tot, c = Math.floor(x + 1e-9);
       r[p.id] = c; falta -= c;
       if (w[i] > 0) resto.push({ id: p.id, f: x - c });
     });
@@ -94,9 +72,7 @@
 
   /* Quem acerta junto (casal, família) vira uma unidade só. */
   function unidade(v, id) {
-    if (id === CAIXA) return CAIXA;
-    var p = v.people.filter(function (x) { return x.id === id; })[0];
-    var gr = p && p.group.trim().toLowerCase();
+    var p = v.people.filter(function (x) { return x.id === id; })[0], gr = p && p.group.trim().toLowerCase();
     return gr ? "g:" + gr : id;
   }
   function saldos(v) {
@@ -105,20 +81,30 @@
       var k = unidade(v, id);
       if (!m[k]) {
         var p = v.people.filter(function (x) { return x.id === id; })[0];
-        m[k] = { key: k, rep: id, name: k === CAIXA ? "Caixinha" : p ? (p.group.trim() || p.name) : "Pessoa removida", paid: 0, share: 0, sent: 0, got: 0, net: 0 };
+        m[k] = { key: k, rep: id, name: p ? (p.group.trim() || p.name) : "Pessoa removida", paid: 0, share: 0, sent: 0, got: 0, net: 0 };
         ordem.push(m[k]);
       }
       return m[k];
     }
     v.people.forEach(function (p) { u(p.id); });
     v.expenses.forEach(function (e) {
-      u(e.payer).paid += e.amount;
+      if (e.amount === e.fund) return;
+      u(e.payer).paid += e.amount - e.fund;
       var d = dividir(v, e);
       Object.keys(d).forEach(function (id) { u(id).share += d[id]; });
     });
     v.moves.forEach(function (x) { u(x.from).sent += x.amount; u(x.to).got += x.amount; });
     ordem.forEach(function (x) { x.net = x.paid - x.share + x.sent - x.got; });
     return ordem;
+  }
+  /* Quem fez as compras: do caixa, do bolso e total, por pessoa. */
+  function pagadores(v) {
+    var m = {}, r = [];
+    v.expenses.forEach(function (e) {
+      var x = m[e.payer]; if (!x) { x = m[e.payer] = { id: e.payer, fund: 0, own: 0, total: 0 }; r.push(x); }
+      x.fund += e.fund; x.own += e.amount - e.fund; x.total += e.amount;
+    });
+    return r.sort(function (a, b) { return b.total - a.total; });
   }
   /* Poucos pagamentos: casa valores iguais primeiro, depois maior devedor com maior credor. */
   function acerto(v) {
@@ -130,14 +116,8 @@
     while ((dev = vivos(dev)).length && (cred = vivos(cred)).length) paga(dev[0], cred[0]);
     return r;
   }
-  function caixinha(v) {
-    var ent = 0, sai = 0;
-    v.moves.forEach(function (m) { if (m.to === CAIXA) ent += m.amount; if (m.from === CAIXA) sai += m.amount; });
-    v.expenses.forEach(function (e) { if (e.payer === CAIXA) sai += e.amount; });
-    return { ent: ent, sai: sai, saldo: ent - sai, usada: ent > 0 || sai > 0 };
-  }
 
-  /* Aceita backup deste app (v2) e do Caixa de Viagem antigo (v1). Lança erro se o arquivo não servir. */
+  /* Aceita backup deste app (v3), da versão com lista de mercado (v2) e do Caixa de Viagem antigo (v1). */
   function txt(x, d) { return typeof x === "string" ? x.slice(0, 200) : d || ""; }
   function data(x, d) { return /^\d{4}-\d\d-\d\d$/.test(x) ? x : d; }
   function valor(x) { if (typeof x !== "number" || !isFinite(x) || x < 0 || x > 1e11) throw Error("valor inválido"); return Math.round(x); }
@@ -146,41 +126,52 @@
     if (!o || !Array.isArray(o.trips) || !o.trips.length) throw Error("sem viagens");
     var trips = o.trips.map(function (t) {
       if (!t || !Array.isArray(t.expenses)) throw Error("viagem inválida");
-      return Array.isArray(t.deposits) ? deV1(t) : limpa(t);
+      return limpa(Array.isArray(t.people) ? Array.isArray(t.deposits) ? t : deV2(t) : deV1(t));
     });
-    return { v: 2, active: trips.some(function (t) { return t.id === o.active; }) ? o.active : trips[0].id, trips: trips };
+    return { v: 3, active: trips.some(function (t) { return t.id === o.active; }) ? o.active : trips[0].id, trips: trips };
   }
-  function limites(t, ex) {
-    var ds = ex.map(function (e) { return e.date; }).sort();
-    var a = data(t.start, ds[0] || hoje()), b = data(t.end, ds[ds.length - 1] || a);
-    return b < a ? [a, a] : [a, b];
-  }
+  function copia(a, b) { return Object.assign({}, a, b); }
   function deV1(t) {
+    if (!Array.isArray(t.deposits)) throw Error("viagem inválida");
     var eu = pessoa("Eu", false); eu.id = "eu-" + txt(t.id, uid());
-    var ex = t.expenses.map(function (e) { return { id: txt(e.id, uid()), amount: valor(e.amount), desc: txt(e.desc), cat: txt(e.cat, "outro"), date: data(e.date, hoje()), payer: CAIXA, parts: null, created: +e.created || 0 }; });
-    var l = limites(t, ex);
-    return { id: txt(t.id, uid()), name: txt(t.name, "Viagem"), start: l[0], end: l[1], currency: /^[A-Z]{3}$/.test(t.currency) ? t.currency : "BRL", kidShare: 0, people: [eu], items: [], expenses: ex,
-      moves: t.deposits.map(function (d) { return { id: txt(d.id, uid()), from: eu.id, to: CAIXA, amount: valor(d.amount), date: data(d.date, l[0]), kind: "caixinha" }; }), menu: {} };
+    return copia(t, { people: [eu], moves: [], expenses: pelaOrdem(t.expenses, t.deposits, eu.id) });
+  }
+  /* No app antigo todo gasto saía do caixa; o que passou dele fica como pago do bolso. */
+  function pelaOrdem(ex, dep, quem) {
+    var livre = dep.reduce(function (a, d) { return a + valor(d.amount); }, 0);
+    return ex.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) { var f = Math.min(livre, valor(e.amount)); livre -= f; return copia(e, { payer: quem, parts: null, fund: f }); });
+  }
+  function deV2(t) {
+    if (!Array.isArray(t.moves) || !t.people.length) throw Error("viagem inválida");
+    function nome(id) { var p = t.people.filter(function (p) { return p.id === id; })[0]; return p ? p.name : ""; }
+    var dep = t.moves.filter(function (m) { return m.to === "caixa"; }).map(function (m) { return copia(m, { note: "Dado por " + nome(m.from) }); });
+    if (!dep.length && t.name === "Guaratuba") dep = [deposito(CAIXA_INICIAL, t.start, "Caixa inicial")];
+    var livre = dep.reduce(function (a, d) { return a + valor(d.amount); }, 0), alguem = (t.people.filter(function (p) { return !p.kid; })[0] || t.people[0]).id;
+    return copia(t, { deposits: dep, moves: t.moves.filter(function (m) { return m.to !== "caixa" && m.from !== "caixa"; }),
+      expenses: t.expenses.map(function (e) { if (e.payer !== "caixa") return copia(e, { fund: 0 }); var f = Math.min(livre, valor(e.amount)); livre -= f; return copia(e, { payer: alguem, fund: f }); }) });
+  }
+  function limpaItens(a) {
+    return (Array.isArray(a) ? a : []).slice(0, 500).filter(function (i) { return i && typeof i.total === "number" && isFinite(i.total) && Math.abs(i.total) < 1e9; }).map(function (i) {
+      return { name: txt(i.name, "Item"), qty: typeof i.qty === "number" && isFinite(i.qty) && i.qty > 0 ? i.qty : 1, unit: txt(i.unit, "un").slice(0, 6), total: Math.round(i.total) };
+    });
   }
   function limpa(t) {
-    if (!Array.isArray(t.people) || !t.people.length || !Array.isArray(t.items) || !Array.isArray(t.moves)) throw Error("viagem inválida");
+    if (!t.people.length || !Array.isArray(t.moves) || !Array.isArray(t.deposits)) throw Error("viagem inválida");
     var ps = t.people.map(function (p) { return { id: txt(p.id, uid()), name: txt(p.name, "Sem nome"), kid: !!p.kid, drinks: !!p.drinks, group: txt(p.group), pix: txt(p.pix) }; });
-    var ids = ps.map(function (p) { return p.id; }).concat(CAIXA);
+    var ids = ps.map(function (p) { return p.id; });
     function quem(x) { if (ids.indexOf(x) < 0) throw Error("pessoa inexistente"); return x; }
     var ex = t.expenses.map(function (e) {
-      return { id: txt(e.id, uid()), amount: valor(e.amount), desc: txt(e.desc), cat: txt(e.cat, "outro"), date: data(e.date, hoje()), payer: quem(e.payer),
-        parts: Array.isArray(e.parts) ? e.parts.filter(function (x) { return ids.indexOf(x) > -1; }) : e.parts === "beb" ? "beb" : null, created: +e.created || 0 };
+      var a = valor(e.amount);
+      return { id: txt(e.id, uid()), amount: a, fund: Math.min(a, valor(e.fund || 0)), desc: txt(e.desc), cat: txt(e.cat, "outro"), date: data(e.date, hoje()), payer: quem(e.payer),
+        parts: Array.isArray(e.parts) ? e.parts.filter(function (x) { return ids.indexOf(x) > -1; }) : e.parts === "beb" ? "beb" : null, items: limpaItens(e.items), key: /^\d{44}$/.test(e.key) ? e.key : "", created: +e.created || 0 };
     });
-    var l = limites(t, ex), menu = {};
-    Object.keys(t.menu || {}).forEach(function (k) { if (data(k) && Array.isArray(t.menu[k])) menu[k] = [0, 1, 2].map(function (i) { return txt(t.menu[k][i]); }); });
-    function num(x, d) { return typeof x === "number" && isFinite(x) && x >= 0 ? x : d; }
-    var secs = D.SECOES.map(function (s) { return s[0]; });
-    return { id: txt(t.id, uid()), name: txt(t.name, "Viagem"), start: l[0], end: l[1], currency: /^[A-Z]{3}$/.test(t.currency) ? t.currency : "BRL",
-      kidShare: [0, .5, 1].indexOf(t.kidShare) > -1 ? t.kidShare : 0, people: ps, expenses: ex, menu: menu,
-      items: t.items.map(function (i) { return { id: txt(i.id, uid()), name: txt(i.name, "Item"), sec: secs.indexOf(i.sec) > -1 ? i.sec : "merc", base: num(i.base, 1), unit: txt(i.unit, "un"), step: num(i.step, 1) || 1, scale: txt(i.scale, "f"), phase: i.phase === 2 ? 2 : 1, est: num(i.est, 0), qty: num(i.qty, null), paid: num(i.paid, null), done: !!i.done, billed: i.billed ? txt(i.billed) : null }; }),
-      moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, l[0]), kind: m.kind === "caixinha" ? "caixinha" : "acerto" }; }) };
+    var ds = ex.map(function (e) { return e.date; }).sort(), a = data(t.start, ds[0] || hoje()), b = data(t.end, ds[ds.length - 1] || a);
+    return { id: txt(t.id, uid()), name: txt(t.name, "Viagem"), start: a, end: b < a ? a : b, currency: /^[A-Z]{3}$/.test(t.currency) ? t.currency : "BRL",
+      kidShare: [0, .5, 1].indexOf(t.kidShare) > -1 ? t.kidShare : 0, people: ps, expenses: ex,
+      deposits: t.deposits.map(function (d) { return { id: txt(d.id, uid()), amount: valor(d.amount), date: data(d.date, a), note: txt(d.note, "Dinheiro no caixa") }; }),
+      moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA: CAIXA, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, numero: numero, pessoa: pessoa, itensBase: itensBase, novaViagem: novaViagem, quantidade: quantidade, custo: custo, cardapio: cardapio, quemDivide: quemDivide, dividir: dividir, unidade: unidade, saldos: saldos, acerto: acerto, caixinha: caixinha, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;

@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, D = DADOS, KEY = "viagemGuaratuba.v2", CAIXA = N.CAIXA;
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2";
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }
@@ -18,8 +18,8 @@
       try { return N.lerBackup(s); }
       catch (e) { danificado = s; try { localStorage.setItem(KEY + ".danificado." + Date.now(), s); } catch (_) {} }
     }
-    var v = N.novaViagem({ name: "Guaratuba", start: "2026-12-28", end: "2027-01-03", adults: 13, kids: 2 });
-    return { v: 2, active: v.id, trips: [v] };
+    var v = N.novaViagem({ name: "Guaratuba", start: "2026-12-28", end: "2027-01-03", adults: 13, kids: 2, fund: N.CAIXA_INICIAL });
+    return { v: 3, active: v.id, trips: [v] };
   }
   function grava() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); falhou = false; }
@@ -48,22 +48,20 @@
   /* ---------- Textos ---------- */
   function R(c) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: V().currency }).format(c / 100); }
   function campoR(c) { return c == null ? "" : (c / 100).toFixed(2).replace(".", ","); }
-  var PLURAL = { saco: "sacos", rolo: "rolos", "maço": "maços", lata: "latas", kit: "kits" };
-  function qtd(v, i) { var q = N.quantidade(v, i); return num(q) + " " + (q > 1 && PLURAL[i.unit] || i.unit); }
   function num(x) { return x.toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
   function curta(s) { var d = N.dia(s); return d.getDate() + " " + MES[d.getMonth()]; }
   function quando(s) { var h = N.hoje(); return s === h ? "Hoje" : s === N.soma(h, -1) ? "Ontem" : SEM[N.dia(s).getDay()] + ", " + curta(s); }
-  function nome(v, id) { if (id === CAIXA) return "Caixinha"; var p = acha(v.people, id); return p ? p.name : "Pessoa removida"; }
+  function nome(v, id) { var p = acha(v.people, id); return p ? p.name : "Pessoa removida"; }
   function cat(id) { return (CATS.filter(function (c) { return c[0] === id; })[0] || CATS[8])[1]; }
   function grupo(v) { var k = v.people.filter(function (p) { return p.kid; }).length, a = v.people.length - k; return pl(a, "adulto", "adultos") + (k ? " e " + pl(k, "criança", "crianças") : ""); }
   function gasto(v) { return v.expenses.reduce(function (a, e) { return a + e.amount; }, 0); }
 
   /* ---------- Telas ---------- */
-  var ui = { aba: "lista", q: "", fase: 0, falta: false, fechadas: {}, gq: "", gcat: "" };
+  var ui = { aba: "caixa", gq: "", gcat: "", iq: "" };
   var ABAS = [
-    ["lista", "Lista", '<path d="M4 5h2l2 11h10l2-8H7"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>'],
-    ["cardapio", "Cardápio", '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"/>'],
+    ["caixa", "Caixa", '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3M16 13.5h.01"/>'],
     ["gastos", "Gastos", '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'],
+    ["itens", "Itens", '<path d="M4 5h2l2 11h10l2-8H7"/><circle cx="10" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>'],
     ["acerto", "Acerto", '<path d="M4 8h15l-4-4M20 16H5l4 4"/>'],
     ["grupo", "Grupo", '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14c2 1 3 3 3 6"/>']
   ];
@@ -78,7 +76,7 @@
       '<g class="voo" fill="var(--bird)"><use href="#gu" x="196" y="54" width="104" height="62"/><use href="#gu" x="148" y="92" width="56" height="34"/><use href="#gu" x="322" y="40" width="46" height="28"/></g></svg>';
   }
   function hero(v) {
-    var h = $("hero"), t = N.hoje(), f = N.entre(t, v.start), l = ui.aba === "lista";
+    var h = $("hero"), t = N.hoje(), f = N.entre(t, v.start), l = ui.aba === "caixa";
     var q = f > 0 ? (f === 1 ? "Falta 1 dia" : "Faltam " + f + " dias") : t <= v.end ? "Dia " + (1 - f) + " de " + N.dias(v) : "Viagem encerrada";
     h.className = l ? "" : "curto";
     var html = (l ? cena() : "") + '<div class="in"><h1>' + (l ? esc(v.name) : ABAS.filter(function (a) { return a[0] === ui.aba; })[0][1]) + "</h1><p>" +
@@ -86,60 +84,34 @@
     if (h.dataset.h !== html) { h.dataset.h = html; h.innerHTML = html; }
   }
 
-  function visiveis(v) {
-    var q = liso(ui.q);
-    return v.items.filter(function (i) { return N.quantidade(v, i) > 0 && (!ui.fase || i.phase === ui.fase) && (!ui.falta || !i.done) && (!q || liso(i.name).indexOf(q) > -1); });
-  }
-  function linhaItem(v, i) {
-    var est = i.paid == null;
-    return '<li class="it' + (i.done ? " ok" : "") + '">' + (i.billed ? "" : '<button class="ck" role="checkbox" aria-checked="' + i.done + '" aria-label="Peguei ' + esc(i.name) + '" data-act="pega" data-id="' + esc(i.id) + '"><i></i></button>') +
-      '<button class="ed" data-act="item" data-id="' + esc(i.id) + '"><span><b>' + esc(i.name) + "</b><small>" + esc(qtd(v, i)) + (i.phase === 2 && !ui.fase ? ", repor lá" : "") + '</small></span><span class="n v' + (est ? " e" : "") + '">' + (est ? "≈ " : "") + R(N.custo(v, i)) + "</span></button></li>";
-  }
-  function listaHTML(v) {
-    var vis = visiveis(v), abertos = vis.filter(function (i) { return !i.billed; }), pagos = vis.filter(function (i) { return i.billed; });
-    var h = D.SECOES.map(function (s) {
-      var a = abertos.filter(function (i) { return i.sec === s[0]; }); if (!a.length) return "";
-      return bloco(v, s[0], s[1], a, a.filter(function (i) { return !i.done; }).length);
-    }).join("");
-    if (pagos.length && !ui.falta) h += bloco(v, "pagos", "Já comprados", pagos, null);
-    if (!h) h = '<div class="nota"><b>' + (v.items.length ? "Nada para mostrar aqui." : "A lista está vazia.") + "</b><p>" + (v.items.length ? "Mude a busca ou o filtro para ver outros itens." : "Toque em Novo item, ou comece pela lista sugerida.") + "</p>" + (v.items.length ? "" : '<button class="b" data-act="sugerida">Usar lista sugerida</button>') + "</div>";
-    return h;
-  }
-  function bloco(v, id, tit, a, falta) {
-    var f = ui.fechadas[id] == null ? id === "pagos" : ui.fechadas[id]; if (ui.q) f = false;
-    return '<section><button class="sec" data-act="dobra" data-id="' + id + '" aria-expanded="' + !f + '"><h2>' + tit + "</h2><small>" + (falta == null ? pl(a.length, "item", "itens") : falta ? (falta === 1 ? "falta 1" : "faltam " + falta) : "tudo pego") + "</small></button>" + (f ? "" : "<ul>" + a.map(function (i) { return linhaItem(v, i); }).join("") + "</ul>") + "</section>";
-  }
   function chip(act, id, txt, on) { return '<button class="chip" data-act="' + act + '" data-id="' + esc(id) + '" aria-pressed="' + !!on + '">' + txt + "</button>"; }
 
   var TELAS = {
-    lista: function (v) {
-      var a = v.items.filter(function (i) { return N.quantidade(v, i) > 0; }), ok = a.filter(function (i) { return i.done; }).length;
-      var tot = a.reduce(function (s, i) { return s + N.custo(v, i); }, 0);
-      return "<section><h2>" + ok + " de " + pl(a.length, "item", "itens") + '</h2><p class="s">Quantidades para ' + grupo(v) + " por " + pl(N.dias(v), "dia", "dias") + ". Total aproximado de " + R(tot) + ', com preços estimados.</p><div class="prog"><i style="width:' + (a.length ? ok / a.length * 100 : 0) + '%"></i></div>' +
-        '<div class="chips" role="group" aria-label="Filtrar lista">' + chip("fase", 0, "Tudo", !ui.fase) + chip("fase", 1, "Compra grande", ui.fase === 1) + chip("fase", 2, "Repor lá", ui.fase === 2) + chip("falta", 1, "Só o que falta", ui.falta) + "</div>" +
-        '<input class="campo" id="q" type="search" placeholder="Buscar item" aria-label="Buscar item" value="' + esc(ui.q) + '"></section><div id="res" style="margin-top:22px">' + listaHTML(v) + '</div><div class="linha"><button class="b w" data-act="mandaLista">Enviar lista pelo WhatsApp</button></div>';
-    },
-    cardapio: function (v) {
-      return '<section><p class="s">A lista de mercado foi montada para estas refeições. Toque num dia para trocar.</p>' + N.cardapio(v).map(function (d) {
-        var dt = N.dia(d.date), f = D.FESTA[d.date.slice(5)];
-        return '<button class="dia' + (f ? " fest" : "") + '" data-act="refeicao" data-id="' + d.date + '"><span class="q"><b>' + dt.getDate() + "</b>" + SEM[dt.getDay()] + "</span><span>" + ["Café", "Almoço", "Jantar"].map(function (t, i) { return d.meals[i] ? "<p><small>" + t + "</small><br>" + esc(d.meals[i]) + "</p>" : ""; }).join("") + "</span></button>";
-      }).join("") + "</section>";
+    caixa: function (v) {
+      var c = N.caixa(v), tot = gasto(v), fora = tot - c.sai, ps = N.pagadores(v), mx = ps.length ? ps[0].total : 1;
+      var h = '<section><h2>Saldo do caixa</h2><p class="total n' + (c.saldo > 0 ? "" : " neg") + '">' + R(c.saldo) + '</p><div class="prog"><i style="width:' + (c.ent ? Math.max(0, c.saldo / c.ent * 100) : 0) + '%"></i></div><p class="s">Já saíram ' + R(c.sai) + " de " + R(c.ent) + ".</p>" +
+        (fora ? '<div class="nota">' + (c.saldo > 0 ? "" : "<b>O caixa acabou.</b> ") + "Do bolso de quem comprou: <b>" + R(fora) + "</b>. Essa parte entra no acerto.</div>" : "") +
+        '<div class="linha"><button class="b p w" data-act="pdf">Enviar relatório em PDF</button></div></section>';
+      h += "<section><h2>Quem pagou</h2>" + (ps.length ? ps.map(function (p) { return '<div class="barra"><span>' + esc(nome(v, p.id)) + '</span><b class="n">' + R(p.total) + '</b><div class="prog"><i style="width:' + p.fund / mx * 100 + '%"></i><i class="bolso" style="width:' + p.own / mx * 100 + '%"></i></div><small class="tudo">' + [p.fund ? R(p.fund) + " do caixa" : "", p.own ? R(p.own) + " do bolso" : ""].filter(Boolean).join(" e ") + "</small></div>"; }).join("") + '<p class="s">Total gasto: <b>' + R(tot) + "</b></p>" : '<div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota para fotografar o cupom, ou em Novo gasto para digitar.</p></div>') + "</section>";
+      return h + '<section><h2>Dinheiro colocado no caixa</h2><ul>' + v.deposits.map(function (d) { return '<li class="it"><button class="ed" data-act="dep" data-id="' + esc(d.id) + '"><span><b>' + esc(d.note) + "</b><small>" + quando(d.date) + '</small></span><span class="n v">' + R(d.amount) + "</span></button></li>"; }).join("") + '</ul><div class="linha"><button class="b" data-act="dep" data-id="">Adicionar dinheiro</button></div></section>';
     },
     gastos: function (v) {
-      var tot = gasto(v), cx = N.caixinha(v), pag = v.people.filter(function (p) { return !p.kid || v.kidShare; }).length || 1, m = {};
-      v.expenses.forEach(function (e) { m[e.cat] = (m[e.cat] || 0) + e.amount; });
+      var m = {}; v.expenses.forEach(function (e) { m[e.cat] = (m[e.cat] || 0) + e.amount; });
       var cs = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; });
-      var h = '<section><p class="s">Total gasto</p><p class="total n">' + R(tot) + '</p><p class="s">Média de ' + R(Math.round(tot / pag)) + " por pagante e " + R(Math.round(tot / N.dias(v))) + " por dia de viagem</p></section>";
-      h += '<section><h2>Caixinha</h2><p class="s">' + (cx.usada ? "Entraram " + R(cx.ent) + " e saíram " + R(cx.sai) + ". " + (cx.saldo < 0 ? 'Falta <b class="neg n">' + R(-cx.saldo) : 'Restam <b class="n">' + R(cx.saldo)) + "</b>." : "Se cada um der um valor antes, registre aqui e pague as compras com esse dinheiro.") + '</p><div class="linha"><button class="b" data-act="contribui">Registrar contribuição</button></div></section>';
-      if (!v.expenses.length) return h + '<section><div class="nota"><b>Nenhum gasto ainda.</b><p>Marque os itens na Lista e toque em Fechar compra, ou use Novo gasto.</p></div></section>';
-      h += "<section><h2>Por tipo</h2>" + cs.map(function (c) { return '<div class="barra"><span>' + cat(c) + '</span><b class="n">' + R(m[c]) + '</b><div class="prog"><i style="width:' + m[c] / m[cs[0]] * 100 + '%"></i></div></div>'; }).join("") + "</section>";
-      return h + '<section><h2>Lançamentos</h2><div class="chips" role="group" aria-label="Filtrar gastos">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + '</div><input class="campo" id="gq" type="search" placeholder="Buscar gasto ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '"><div id="res">' + gastosHTML(v) + "</div></section>";
+      var h = '<section><p class="s">Total gasto</p><p class="total n">' + R(gasto(v)) + "</p></section>";
+      if (!v.expenses.length) return h + '<section><div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota para fotografar o cupom, ou em Novo gasto para digitar.</p></div></section>';
+      if (cs.length > 1) h += "<section><h2>Por tipo</h2>" + cs.map(function (c) { return '<div class="barra"><span>' + cat(c) + '</span><b class="n">' + R(m[c]) + '</b><div class="prog"><i style="width:' + m[c] / m[cs[0]] * 100 + '%"></i></div></div>'; }).join("") + "</section>";
+      return h + "<section><h2>Lançamentos</h2>" + (cs.length > 1 ? '<div class="chips" role="group" aria-label="Filtrar gastos">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + "</div>" : "") + '<input class="campo" style="margin-top:12px" id="gq" type="search" placeholder="Buscar motivo ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '"><div id="res">' + gastosHTML(v) + "</div></section>";
+    },
+    itens: function (v) {
+      if (!v.expenses.some(function (e) { return e.items.length; })) return '<section><div class="nota"><b>Nenhum item ainda.</b><p>Toque em Ler nota e fotografe o cupom. Os produtos aparecem aqui com valor e quem pagou.</p></div></section>';
+      return '<section><input class="campo" id="iq" type="search" placeholder="Buscar produto, compra ou pessoa" aria-label="Buscar item" value="' + esc(ui.iq) + '"><div id="res">' + itensHTML(v) + "</div></section>";
     },
     acerto: function (v) {
-      var ts = N.acerto(v), ss = N.saldos(v).filter(function (s) { return s.key !== CAIXA && (s.paid || s.share || s.sent || s.got); }), h;
-      if (!v.expenses.length && !v.moves.length) return '<section><div class="nota"><b>Ainda não há o que dividir.</b><p>Registre os gastos e aqui aparece quem paga quem, com o menor vai e vem de Pix.</p></div></section>';
-      h = "<section><h2>" + (ts.length ? "Para todos ficarem quites, " + (ts.length === 1 ? "falta 1 pagamento" : "faltam " + ts.length + " pagamentos") : "Todos estão quites") + "</h2>" + ts.map(function (t, k) {
-        var p = t.to.key === CAIXA ? null : v.people.filter(function (p) { return N.unidade(v, p.id) === t.to.key && p.pix; })[0];
+      var ts = N.acerto(v), ss = N.saldos(v).filter(function (s) { return (s.paid || s.share || s.sent || s.got); }), h;
+      if (!ss.length) return '<section><div class="nota"><b>Ainda não há o que dividir.</b><p>Enquanto o caixa cobrir as compras, ninguém deve nada. Quando ele acabar, aqui aparece quem paga quem.</p></div></section>';
+      h = "<section><h2>" + (ts.length ? "Para todos ficarem quites, " + (ts.length === 1 ? "falta 1 pagamento" : "faltam " + ts.length + " pagamentos") : "Todos estão quites") + '</h2><p class="s">Só entra aqui o que passou do caixa.</p>' + ts.map(function (t, k) {
+        var p = v.people.filter(function (p) { return N.unidade(v, p.id) === t.to.key && p.pix; })[0];
         return '<div class="pg"><div class="q"><span><b>' + esc(t.from.name) + "</b> paga para <b>" + esc(t.to.name) + '</b></span><b class="n">' + R(t.amount) + '</b></div><div class="linha"><button class="b" data-act="pago" data-id="' + k + '">Marcar como pago</button>' + (p ? '<button class="b" data-act="pix" data-id="' + esc(p.id) + '">Copiar Pix</button>' : "") + "</div></div>";
       }).join("") + '<div class="linha"><button class="b p w" data-act="mandaAcerto">Enviar acerto pelo WhatsApp</button></div></section>';
       h += "<section><h2>Conta de cada um</h2>" + ss.sort(function (a, b) { return b.net - a.net; }).map(function (s) {
@@ -154,7 +126,7 @@
         return '<div class="gente"><input class="campo" data-nome="' + esc(p.id) + '" id="nome' + i + '" maxlength="40" aria-label="Nome de ' + esc(p.name) + '" value="' + esc(p.name) + '" enterkeyhint="next" autocomplete="off"><button class="b" data-act="pessoa" data-id="' + esc(p.id) + '" aria-label="Opções de ' + esc(p.name) + '">Opções</button>' + (t ? "<small>" + esc(t) + "</small>" : "") + "</div>";
       }).join("") + '<div class="linha"><button class="b" data-act="maisPessoa" data-id="">Adicionar adulto</button><button class="b" data-act="maisPessoa" data-id="1">Adicionar criança</button></div></section>';
       h += '<section><h2>Parte das crianças nos gastos</h2><div class="chips" role="group" aria-label="Parte das crianças">' + [[0, "Não pagam"], [.5, "Metade"], [1, "Inteira"]].map(function (k) { return chip("kid", k[0], k[1], v.kidShare === k[0]); }).join("") + "</div>" + (v.kidShare && v.people.some(function (p) { return p.kid && !p.group; }) ? '<p class="s">Em Opções, coloque cada criança na família de um adulto. Assim a parte dela entra na conta dele.</p>' : "") + "</section>";
-      h += '<section><h2>Viagem</h2><p class="s">Mudar as datas ou as pessoas recalcula a lista.</p><label class="f">Nome<input class="campo" id="vn" data-v="name" maxlength="40" value="' + esc(v.name) + '"></label><div class="dois"><label class="f">Chegada<input class="campo" id="vi" type="date" data-v="start" value="' + v.start + '"></label><label class="f">Saída<input class="campo" id="vf" type="date" data-v="end" value="' + v.end + '"></label></div>';
+      h += '<section><h2>Viagem</h2><p class="s">Nome e datas aparecem no relatório.</p><label class="f">Nome<input class="campo" id="vn" data-v="name" maxlength="40" value="' + esc(v.name) + '"></label><div class="dois"><label class="f">Chegada<input class="campo" id="vi" type="date" data-v="start" value="' + v.start + '"></label><label class="f">Saída<input class="campo" id="vf" type="date" data-v="end" value="' + v.end + '"></label></div>';
       if (S.trips.length > 1) h += '<label class="f">Viagem aberta<select class="campo" id="troca">' + S.trips.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t === v ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label>";
       h += '<div class="linha"><button class="b" data-act="novaViagem">Nova viagem</button>' + (S.trips.length > 1 ? '<button class="b d" data-act="apagaViagem">Excluir esta viagem</button>' : "") + "</div></section>";
       h += '<section><h2>Uso sem internet</h2><p class="s" id="off">' + offline + "</p>" + (instalar ? '<div class="linha"><button class="b p" data-act="instala">Instalar no celular</button></div>' : "") + "</section>";
@@ -169,19 +141,23 @@
       var c = "";
       if (e.date !== d) { d = e.date; c = '<li style="display:flex;justify-content:space-between;margin-top:20px"><b>' + quando(d) + '</b><small class="n">' + R(a.reduce(function (s, x) { return s + (x.date === d ? x.amount : 0); }, 0)) + "</small></li>"; }
       var qs = e.parts ? N.quemDivide(v, e).length : 0;
-      return c + '<li class="it"><button class="ed" data-act="gasto" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou, " + (e.parts === "beb" ? "entre quem bebe" : qs ? "entre " + pl(qs, "pessoa", "pessoas") : "entre todos") + '</small></span><span class="n v">' + R(e.amount) + "</span></button></li>";
+      return c + '<li class="it"><button class="ed" data-act="gasto" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou" + (e.fund === e.amount ? ", do caixa" : (e.fund ? ", " + R(e.amount - e.fund) + " do bolso" : ", do bolso") + (e.parts === "beb" ? ", entre quem bebe" : qs ? ", entre " + pl(qs, "pessoa", "pessoas") : ", entre todos")) + (e.items.length ? ". " + pl(e.items.length, "item", "itens") : "") + '</small></span><span class="n v">' + R(e.amount) + "</span></button></li>";
     }).join("") + "</ul>";
   }
-  function carrinho(v) { return v.items.filter(function (i) { return i.done && !i.billed && N.quantidade(v, i) > 0; }); }
+  function itensHTML(v) {
+    var q = liso(ui.iq), soma = 0, n = 0;
+    var h = v.expenses.filter(function (e) { return e.items.length; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; }).map(function (e) {
+      var tudo = liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1, a = e.items.filter(function (i) { return tudo || liso(i.name).indexOf(q) > -1; }); if (!a.length) return "";
+      a.forEach(function (i) { soma += i.total; n++; });
+      return '<section><button class="sec" data-act="gasto" data-id="' + esc(e.id) + '"><span><b class="nm">' + esc(e.desc) + "</b><small>" + quando(e.date) + ", " + esc(nome(v, e.payer)) + ' pagou</small></span><b class="n">' + R(e.amount) + "</b></button><ul>" + a.map(function (i) { return '<li class="it ed"><span><b>' + esc(i.name) + "</b><small>" + num(i.qty) + " " + esc(i.unit) + '</small></span><span class="n v">' + R(i.total) + "</span></li>"; }).join("") + "</ul></section>";
+    }).join("");
+    return h ? '<p class="s" style="margin:14px 0 20px">' + pl(n, "item", "itens") + ", " + R(soma) + "</p>" + h : '<p class="s" style="margin-top:14px">Nenhum item com essa busca.</p>';
+  }
   function render() {
     var v = V(), f = document.activeElement, k = f && f.dataset && f.dataset.act ? [f.dataset.act, f.dataset.id] : null, fid = f && f.id;
     hero(v); $("tela").innerHTML = TELAS[ui.aba](v);
     $("nav").innerHTML = ABAS.map(function (a) { return '<button data-act="aba" data-id="' + a[0] + '"' + (a[0] === ui.aba ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true">' + a[2] + "</svg>" + a[1] + "</button>"; }).join("");
-    var c = carrinho(v), h = "";
-    if (ui.aba === "lista") {
-      h = '<button class="mais" data-act="item" data-id="">Novo item</button>';
-      if (c.length) h += '<button class="carro" data-act="fecha"><span><b>' + pl(c.length, "item", "itens") + ' no carrinho</b><span class="n">' + (c.some(function (i) { return i.paid == null; }) ? "≈ " : "") + R(c.reduce(function (s, i) { return s + N.custo(v, i); }, 0)) + "</span></span><span>Fechar compra</span></button>";
-    } else if (ui.aba === "gastos") h = '<button class="mais" data-act="gasto" data-id="">Novo gasto</button>';
+    var h = ui.aba === "caixa" || ui.aba === "gastos" || ui.aba === "itens" ? '<button class="mais claro" data-act="nota">Ler nota</button><button class="mais" data-act="gasto" data-id="">Novo gasto</button>' : "";
     $("acoes").innerHTML = "<div>" + h + "</div>";
     if (k) [].some.call(document.querySelectorAll("[data-act=" + k[0] + "]"), function (b) { if (b.dataset.id === k[1]) { b.focus({ preventScroll: true }); return true; } });
     else if (fid && $(fid) && $(fid) !== document.activeElement) $(fid).focus({ preventScroll: true });
@@ -190,95 +166,141 @@
   /* ---------- Folha de edição ---------- */
   var folha = $("folha");
   function abre(tit, html, salvar) {
-    avisa("");
+    avisa(""); delete folha.dataset.firme;
     folha.innerHTML = '<form novalidate autocomplete="off"><div class="top"><h2 id="folhaT">' + esc(tit) + '</h2><button type="button" class="x" data-act="fechaFolha" aria-label="Fechar">×</button></div>' + html + "</form>";
     if (!folha.open) folha.showModal();
     folha.scrollTop = 0;
     var f = folha.querySelector("form"); f.onsubmit = function (e) { e.preventDefault(); if (salvar) salvar(f); }; return f;
   }
-  folha.addEventListener("click", function (e) { if (e.target === folha) folha.close(); });
+  folha.addEventListener("click", function (e) { if (e.target === folha && !folha.dataset.firme) folha.close(); });
   function erro(f, t, campo) { f.querySelector(".erro").textContent = t; if (campo) campo.focus(); }
   var RODAPE = '<p class="erro" role="alert"></p>';
   function bot(t, extra) { return RODAPE + '<div class="linha"><button class="b p w">' + t + "</button>" + (extra || "") + "</div>"; }
   function opts(a, sel) { return a.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(sel) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); }
   function dinheiro(id, rot, val, ph, dica) { return '<label class="f">' + rot + '<input class="campo grande n" id="' + id + '" inputmode="decimal" placeholder="' + (ph || "0,00") + '" value="' + campoR(val) + '">' + (dica ? "<small>" + dica + "</small>" : "") + "</label>"; }
 
-  function editaItem(id) {
-    var v = V(), it = acha(v.items, id);
-    var f = abre(it ? it.name : "Novo item",
-      (it ? dinheiro("ip", "Quanto custou no total", it.paid, campoR(N.custo(v, it)), "Opcional. Em branco, vale a estimativa.") : "") +
-      '<label class="f">Item<input class="campo" id="in" maxlength="60" value="' + esc(it ? it.name : "") + '"></label><div class="dois"><label class="f">Quantidade<input class="campo" id="iq" inputmode="decimal" value="' + (it ? String(N.quantidade(v, it)).replace(".", ",") : "1") + '"></label><label class="f">Unidade<input class="campo" id="iu" maxlength="12" value="' + esc(it ? it.unit : "un") + '"></label></div>' +
-      '<label class="f">Preço estimado por unidade<input class="campo" id="ie" inputmode="decimal" placeholder="0,00" value="' + (it && it.est ? campoR(it.est) : "") + '"></label>' +
-      '<div class="dois"><label class="f">Seção<select class="campo" id="is">' + opts(D.SECOES, it ? it.sec : "merc") + '</select></label><label class="f">Quando comprar<select class="campo" id="if">' + opts([[1, "Compra grande"], [2, "Repor lá"]], it ? it.phase : 1) + "</select></label></div>" +
-      bot(it ? "Salvar item" : "Adicionar item", it ? (it.qty != null && it.scale !== "fixo" ? '<button type="button" class="b" id="iauto">Voltar à quantidade sugerida</button>' : "") + '' + (it.billed ? '<button type="button" class="b" id="ivolta">Voltar para a lista</button>' : "") + '<button type="button" class="b d" id="idel">Excluir item</button>' : ""),
-      function () {
-        var nm = $("in").value.trim(), q = N.numero($("iq").value), e = $("ie").value.trim() ? N.centavos($("ie").value) : 0, p = it && $("ip").value.trim() ? N.centavos($("ip").value) : null;
-        if (!nm) return erro(f, "Escreva o nome do item.", $("in"));
-        if (!(q > 0)) return erro(f, "A quantidade precisa ser maior que zero.", $("iq"));
-        if (isNaN(e)) return erro(f, "Confira o preço estimado.", $("ie"));
-        if (p != null && isNaN(p)) return erro(f, "Confira o valor pago.", $("ip"));
-        var o = { name: nm, unit: $("iu").value.trim() || "un", sec: $("is").value, phase: +$("if").value, est: e };
-        folha.close();
-        muda(function (v) {
-          if (it) { var x = acha(v.items, id); if (q !== N.quantidade(v, x)) x.qty = q; x.paid = p; Object.assign(x, o); }
-          else v.items.push(Object.assign({ id: N.uid(), base: q, step: 1, scale: "fixo", qty: q, paid: null, done: false, billed: null }, o));
-        }, it ? "" : "Item adicionado");
-      });
-    if ($("iauto")) $("iauto").onclick = function () { folha.close(); muda(function (v) { acha(v.items, id).qty = null; }, "Quantidade recalculada"); };
-    if ($("ivolta")) $("ivolta").onclick = function () { folha.close(); muda(function (v) { Object.assign(acha(v.items, id), { billed: null, done: false, paid: null }); }, "De volta à lista. O gasto lançado não mudou."); };
-    if ($("idel")) $("idel").onclick = function () { folha.close(); muda(function (v) { v.items = v.items.filter(function (i) { return i.id !== id; }); }, "Item excluído"); };
-  }
-
-  /* compra = itens do carrinho, quando vem de "Fechar compra" */
-  function editaGasto(id, compra) {
+  function pega(f, sel, fn) { [].forEach.call(f.querySelectorAll(sel), fn); }
+  function editaGasto(id, ler) {
     var v = V(), e = id ? acha(v.expenses, id) : null, c = e ? e.cat : "merc", modo = e ? (Array.isArray(e.parts) ? "esc" : e.parts || "todos") : "todos", mexeu = !!e;
+    var its = e ? e.items.map(function (i) { return Object.assign({}, i); }) : [], chave = e ? e.key : "", lendo = false;
+    /* usa: "caixa" desconta do caixa primeiro; "bolso" não mexe nele */
+    var usa = e ? (e.fund || !N.cobre(v, 1, id) ? "caixa" : "bolso") : "caixa", mexeuUsa = !!e;
     var sel = {}; (e ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
-    function soma(a) { return a.reduce(function (s, i) { return s + N.custo(v, i); }, 0); }
-    function certo(a) { return a.every(function (i) { return i.paid != null; }); }
-    var alc = (compra || []).filter(function (i) { return i.sec === "alc"; });
-    var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) || ui.pagou === CAIXA ? ui.pagou : "";
-    var f = abre(compra ? "Fechar compra" : e ? "Editar gasto" : "Novo gasto",
-      dinheiro("ga", compra ? "Total da nota" : "Valor", e ? e.amount : compra && certo(compra) ? soma(compra) : null, compra ? campoR(soma(compra)) : "", compra ? pl(compra.length, "item", "itens") + " no carrinho" : "") +
-      (alc.length ? '<label class="f">Quanto da nota foi bebida alcoólica<input class="campo" id="gl" inputmode="decimal" placeholder="' + campoR(soma(alc)) + '" value="' + (certo(alc) ? campoR(soma(alc)) : "") + '"><small>Essa parte vira um gasto separado, dividido só entre quem bebe. Deixe 0 para dividir entre todos.</small></label>' : "") +
-      '<label class="f">Descrição<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : compra ? "Mercado" : "") + '"></label>' +
-      '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(v.people.filter(function (p) { return !p.kid; }).concat({ id: CAIXA, name: "Caixinha" }).concat(e && v.people.some(function (p) { return p.kid && p.id === e.payer; }) ? [acha(v.people, e.payer)] : []).map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
-      (compra ? "" : '<div class="f">Tipo<div class="chips" role="radiogroup" aria-label="Tipo" id="gc"></div></div>') +
-      '<div class="f">Dividir entre<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
-      '<label class="f">Data<input class="campo" id="gt" type="date" value="' + (e ? e.date : N.hoje()) + '"></label>' + bot(e ? "Salvar gasto" : compra ? "Fechar compra" : "Adicionar gasto", e ? '<button type="button" class="b d" id="gdel">Excluir gasto</button>' : ""),
+    var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
+    var f = abre(e ? "Editar gasto" : "Novo gasto",
+      '<div class="ler"><b>Nota fiscal</b><p class="s">' + (e && its.length ? "Precisa completar? Fotografe a parte que faltou." : "Fotografe de perto, reta e com luz. Se for comprida, tire mais de uma foto.") + '</p><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Da galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b" id="nok">Ler texto</button></div></div><p id="nst" class="s" role="status"></p></div>' +
+      dinheiro("ga", "Valor", e ? e.amount : null) +
+      '<label class="f">Motivo<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : "") + '"></label>' +
+      '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
+      '<div class="f">Tipo<div class="chips" role="radiogroup" aria-label="Tipo" id="gc"></div></div>' +
+      '<div class="f">De onde saiu o dinheiro<div class="chips" role="radiogroup" aria-label="De onde saiu o dinheiro" id="gorigem"></div><small id="gx" role="status"></small></div>' +
+      '<div class="f" id="gdv">Dividir o que saiu do bolso<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
+      '<label class="f">Data<input class="campo" id="gt" type="date" value="' + (e ? e.date : N.hoje()) + '"></label>' +
+      '<div class="f">Itens comprados<div id="gi"></div><small id="gs"></small><div class="linha"><button type="button" class="b" id="gmais">Adicionar item</button></div></div>' +
+      bot(e ? "Salvar gasto" : "Adicionar gasto", e ? '<button type="button" class="b d" id="gdel">Excluir gasto</button>' : ""),
       function () {
-        var a = N.centavos($("ga").value), d = $("gd").value.trim(), p = $("gp").value, t = $("gt").value, l = 0;
-        if (!(a > 0)) return erro(f, compra ? "Digite o total que veio na nota." : "Digite o valor do gasto.", $("ga"));
-        if (alc.length) { l = $("gl").value.trim() ? N.centavos($("gl").value) : NaN; if (isNaN(l)) return erro(f, "Digite quanto foi de bebida alcoólica, ou 0.", $("gl")); if (l > a) return erro(f, "A bebida não pode passar do total da nota.", $("gl")); }
-        if (!d) return erro(f, "Escreva uma descrição.", $("gd"));
+        if (lendo) return erro(f, "Espere a leitura da nota terminar.");
+        var a = N.centavos($("ga").value), d = $("gd").value.trim(), p = $("gp").value, t = $("gt").value;
+        if (!(a > 0)) return erro(f, "Digite o valor do gasto.", $("ga"));
+        if (!d) return erro(f, "Escreva o motivo do gasto.", $("gd"));
         if (!p) return erro(f, "Escolha quem pagou.", $("gp"));
         if (!t) return erro(f, "Escolha a data.", $("gt"));
-        var bebe = v.people.some(function (p) { return p.drinks && !p.kid; });
-        if ((modo === "beb" || l > 0) && !bebe) return erro(f, "Ninguém está marcado como quem bebe. Ajuste em Grupo.");
-        var ids = v.people.filter(function (p) { return sel[p.id]; }).map(function (p) { return p.id; });
-        if (modo === "esc" && !ids.length) return erro(f, "Escolha pelo menos uma pessoa.");
-        var parts = modo === "todos" ? null : modo === "beb" ? "beb" : ids;
+        var fund = usa === "caixa" ? N.cobre(v, a, id) : 0, ids = v.people.filter(function (p) { return sel[p.id]; }).map(function (p) { return p.id; });
+        if (fund < a) {
+          if (modo === "beb" && !v.people.some(function (p) { return p.drinks && !p.kid; })) return erro(f, "Ninguém está marcado como quem bebe. Ajuste em Grupo.");
+          if (modo === "esc" && !ids.length) return erro(f, "Escolha pelo menos uma pessoa para dividir.");
+        }
+        var itens = its.filter(function (i) { return i.name.trim() || i.total; });
+        for (var k = 0; k < itens.length; k++) if (!itens[k].name.trim() || isNaN(itens[k].total)) return erro(f, "Confira o nome e o valor do item " + (itens[k].name.trim() || k + 1) + ".");
+        var o = { amount: a, desc: d, payer: p, date: t, cat: c, fund: fund, parts: modo === "todos" || !ids.length && modo === "esc" ? null : modo === "beb" ? "beb" : ids, items: N.limpaItens(itens), key: chave };
         ui.pagou = p; folha.close();
-        muda(function (v) {
-          function novo(x) { var o = Object.assign({ id: N.uid(), date: t, payer: p, created: Date.now() }, x); v.expenses.push(o); return o.id; }
-          if (e) return Object.assign(acha(v.expenses, id), { amount: a, desc: d, payer: p, date: t, cat: c, parts: parts });
-          if (!compra) return novo({ amount: a, desc: d, cat: c, parts: parts });
-          var g1 = a - l > 0 ? novo({ amount: a - l, desc: d, cat: "merc", parts: parts }) : null, g2 = l > 0 ? novo({ amount: l, desc: d + ": bebida alcoólica", cat: "beb", parts: "beb" }) : null;
-          compra.forEach(function (i) { var x = acha(v.items, i.id); if (x) x.billed = (i.sec === "alc" ? g2 || g1 : g1 || g2); });
-        }, e ? "Gasto salvo" : compra ? "Compra fechada e lançada em Gastos" : "Gasto adicionado");
+        muda(function (v) { if (e) Object.assign(acha(v.expenses, id), o); else v.expenses.push(Object.assign({ id: N.uid(), created: Date.now() }, o)); },
+          (e ? "Gasto salvo. " : "") + (fund === a ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - fund) + " ficaram no bolso de " + nome(v, p) : R(a) + " do bolso de " + nome(v, p)));
       });
+
     function radios(alvo, a, on, fn) {
       $(alvo).innerHTML = a.map(function (o) { return '<button type="button" class="chip" role="radio" aria-checked="' + (o[0] === on) + '" data-k="' + o[0] + '">' + o[1] + "</button>"; }).join("");
       [].forEach.call($(alvo).children, function (b) { b.onclick = function () { fn(b.dataset.k); [].some.call($(alvo).children, function (x) { if (x.dataset.k === b.dataset.k) { x.focus(); return true; } }); }; });
     }
+    function origem() {
+      var a = N.centavos($("ga").value) || 0, livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
+      $("gx").textContent = usa === "bolso" ? "O caixa não muda. O valor entra no acerto." : !livre ? "O caixa está zerado. O valor sai do bolso de " + p + " e entra no acerto." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? "Depois deste gasto, o caixa fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " ficam no bolso de " + p + " e entram no acerto.";
+      $("gdv").hidden = a > 0 && fund === a;
+    }
     function pinta() {
-      if (!compra) radios("gc", CATS, c, function (k) { c = k; if (!mexeu) modo = k === "beb" ? "beb" : "todos"; pinta(); });
+      radios("gc", CATS, c, function (k) { c = k; if (!mexeu) modo = k === "beb" ? "beb" : "todos"; if (!mexeuUsa) usa = k === "merc" || k === "beb" ? "caixa" : "bolso"; pinta(); });
+      radios("gorigem", [["caixa", "Caixa primeiro"], ["bolso", "Só do bolso"]], usa, function (k) { usa = k; mexeuUsa = true; pinta(); });
       radios("gm", [["todos", "Todos"], ["beb", "Quem bebe"], ["esc", "Escolher pessoas"]], modo, function (k) { modo = k; mexeu = true; pinta(); });
       $("gq2").innerHTML = modo === "esc" ? '<div class="chips">' + v.people.map(function (p) { return '<button type="button" class="chip" aria-pressed="' + !!sel[p.id] + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>"; }).join("") + "</div>" : "";
-      [].forEach.call($("gq2").querySelectorAll("[data-p]"), function (b) { b.onclick = function () { sel[b.dataset.p] = !sel[b.dataset.p]; b.setAttribute("aria-pressed", sel[b.dataset.p]); }; });
+      pega($("gq2"), "[data-p]", function (b) { b.onclick = function () { sel[b.dataset.p] = !sel[b.dataset.p]; b.setAttribute("aria-pressed", sel[b.dataset.p]); }; });
+      origem();
     }
-    pinta();
-    if (!e) $("ga").focus();
-    if ($("gdel")) $("gdel").onclick = function () { folha.close(); muda(function (v) { v.expenses = v.expenses.filter(function (x) { return x.id !== id; }); v.items.forEach(function (i) { if (i.billed === id) i.billed = null; }); }, "Gasto excluído"); };
+    function somaItens() {
+      var s = its.reduce(function (a, i) { return a + (i.total || 0); }, 0), a = N.centavos($("ga").value) || 0, d = a - s;
+      $("gs").textContent = !its.length ? "Opcional. Eles entram na aba Itens e no relatório." : "Soma dos itens: " + R(s) + (d && a ? ". " + (d > 0 ? "Faltam " + R(d) : "Passaram " + R(-d)) + " em relação ao valor. Confira os itens." : a ? ". Bate com o valor." : ".");
+      $("gs").className = its.length && a && d ? "neg" : "";
+    }
+    function pintaItens() {
+      $("gi").innerHTML = its.map(function (i, k) { return '<div class="ni"><input class="campo" id="in' + k + '" data-n="' + k + '" maxlength="80" aria-label="Item ' + (k + 1) + '" value="' + esc(i.name) + '"><input class="campo n" id="iv' + k + '" data-t="' + k + '" inputmode="decimal" aria-label="Valor do item ' + (k + 1) + '" value="' + (isNaN(i.total) ? "" : campoR(i.total)) + '"><button type="button" class="x" data-x="' + k + '" aria-label="Tirar item ' + (k + 1) + '">×</button>' + (i.qty !== 1 || i.unit !== "un" ? "<small>" + num(i.qty) + " " + esc(i.unit) + "</small>" : "") + "</div>"; }).join("");
+      pega($("gi"), "[data-n]", function (x) { x.oninput = function () { its[+x.dataset.n].name = x.value; }; });
+      pega($("gi"), "[data-t]", function (x) { x.oninput = function () { its[+x.dataset.t].total = N.centavos(x.value) * (/^\s*-/.test(x.value) ? -1 : 1); somaItens(); }; });
+      pega($("gi"), "[data-x]", function (x) { x.onclick = function () { its.splice(+x.dataset.x, 1); pintaItens(); }; });
+      somaItens();
+    }
+    /* Junta o resultado de uma leitura ao que já está no formulário. */
+    function recebe(r) {
+      folha.dataset.firme = "1";
+      its = its.concat(r.items);
+      var s = its.reduce(function (a, i) { return a + (i.total || 0); }, 0);
+      if (r.total > 0) $("ga").value = campoR(r.total); else if (!$("ga").value.trim() && s > 0) $("ga").value = campoR(s);
+      if (!$("gd").value.trim() && r.items.length) $("gd").value = "Mercado";
+      if (r.qr && r.qr.key) chave = r.qr.key;
+      pintaItens(); origem();
+    }
+    function estado(t, qr) {
+      $("nst").textContent = t;
+      if (chave && v.expenses.some(function (x) { return x.key === chave && x.id !== id; })) { var b = document.createElement("b"); b.className = "neg"; b.textContent = " Atenção: esta nota já foi lançada."; $("nst").appendChild(b); }
+      if (qr) { var a = document.createElement("a"); a.href = qr.url; a.target = "_blank"; a.rel = "noopener"; a.className = "b"; a.textContent = "Abrir nota oficial"; var p = document.createElement("p"); p.textContent = "Para a lista exata, com internet: abra a nota oficial, copie todo o texto da página e volte em Colar texto."; $("nst").appendChild(p); $("nst").appendChild(a); }
+    }
+    function fotos(lista) {
+      lista = [].slice.call(lista); if (!lista.length || lendo) return;
+      lendo = true; folha.dataset.firme = "1"; f.classList.add("lendo"); pega(f, ".ler input,.ler button", function (x) { x.disabled = true; });
+      var n = 0, qr = null, erros = [], total = lista.length;
+      function vivo() { return f.isConnected; }
+      function diz(t) { if (vivo()) $("nst").textContent = (total > 1 ? "Foto " + (total - lista.length) + " de " + total + ". " : "") + t; }
+      function prox() {
+        if (!vivo()) return;
+        var a = lista.shift();
+        if (!a) {
+          lendo = false; f.classList.remove("lendo"); pega(f, ".ler input,.ler button", function (x) { x.disabled = false; }); $("nf1").value = $("nf2").value = "";
+          return estado(n ? pl(n, "item lido", "itens lidos") + ". Confira os nomes e valores abaixo antes de salvar." : erros[0] || "Não achei itens nesta foto. Tente mais perto e com mais luz, ou digite o valor.", qr);
+        }
+        NOTA.lerFoto(a, diz).then(function (r) { if (!vivo()) return; n += r.items.length; qr = r.qr || qr; if (r.erro) erros.push(r.erro); recebe(r); prox(); }, function (x) { erros.push(x && x.msg || "Não consegui ler esta foto."); prox(); });
+      }
+      prox();
+    }
+    $("nf1").onchange = $("nf2").onchange = function () { fotos(this.files); };
+    $("ncola").onclick = function () { $("ncx").hidden = false; $("ntx").focus(); };
+    $("nok").onclick = function () {
+      var r = NOTA.lerTexto($("ntx").value); if (!r.items.length) return estado("Não achei itens neste texto. Copie a página inteira da nota, do nome do mercado até o total.");
+      its = []; recebe(r); $("ntx").value = ""; $("ncx").hidden = true; estado(pl(r.items.length, "item lido", "itens lidos") + " do texto. Eles trocaram os itens que estavam aqui.");
+    };
+    $("gmais").onclick = function () { its.push({ name: "", qty: 1, unit: "un", total: NaN }); pintaItens(); $("in" + (its.length - 1)).focus(); };
+    $("ga").oninput = function () { origem(); somaItens(); }; $("gp").onchange = origem;
+    pinta(); pintaItens();
+    if (!e && !ler) $("ga").focus();
+    if ($("gdel")) $("gdel").onclick = function () { folha.close(); muda(function (v) { v.expenses = v.expenses.filter(function (x) { return x.id !== id; }); }, "Gasto excluído"); };
+  }
+  function editaDeposito(id) {
+    var d = id ? acha(V().deposits, id) : null;
+    var f = abre(d ? "Dinheiro no caixa" : "Adicionar dinheiro ao caixa", dinheiro("da", "Valor", d ? d.amount : null) + '<label class="f">Descrição<input class="campo" id="dn" maxlength="60" placeholder="Reforço do caixa" value="' + esc(d ? d.note : "") + '"></label><label class="f">Data<input class="campo" id="dt" type="date" value="' + (d ? d.date : N.hoje()) + '"></label>' + (d ? '<p class="s" style="margin-top:12px">Gastos já lançados continuam com a mesma parte do caixa e do bolso.</p>' : "") + bot(d ? "Salvar valor" : "Adicionar ao caixa", d ? '<button type="button" class="b d" id="ddel">Excluir</button>' : ""), function () {
+      var a = N.centavos($("da").value); if (!(a > 0)) return erro(f, "Digite o valor.", $("da"));
+      if (d && a < d.amount - Math.max(0, N.caixa(V()).saldo)) return erro(f, "Já saiu mais do que isso do caixa. O mínimo é " + R(d.amount - Math.max(0, N.caixa(V()).saldo)) + ".", $("da"));
+      var o = { amount: a, note: $("dn").value.trim() || "Dinheiro no caixa", date: $("dt").value || N.hoje() }; folha.close();
+      muda(function (v) { if (d) Object.assign(acha(v.deposits, id), o); else v.deposits.push(Object.assign({ id: N.uid() }, o)); }, "Caixa atualizado");
+    });
+    if (!d) $("da").focus();
+    if (d) $("ddel").onclick = function () { if (N.caixa(V()).saldo < d.amount) return erro(f, "Parte deste dinheiro já foi gasta, então ele não pode sair do caixa."); folha.close(); muda(function (v) { v.deposits = v.deposits.filter(function (x) { return x.id !== id; }); }, "Dinheiro retirado do caixa"); };
   }
 
   function editaPessoa(id) {
@@ -309,6 +331,7 @@
     var b = new Blob([tx], { type: tipo }), a = document.createElement("a"), F = null;
     try { F = new File([b], nm, { type: tipo }); } catch (e) {}
     function baixa() { a.href = URL.createObjectURL(b); a.download = nm; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }
+    if (window.claude && window.claude.use) return window.claude.use("downloads").then(function (d) { if (!d) throw 0; return d.save({ filename: nm, data: b }); }).catch(function (e) { if (!e || e.code !== "cancelled") avisa("O arquivo não foi salvo. Toque de novo e aceite o download."); });
     if (F && /iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [F] })) navigator.share({ files: [F] }).catch(function (e) { if (e.name !== "AbortError") baixa(); });
     else baixa();
   }
@@ -327,50 +350,28 @@
   var ACT = {
     aba: function (id) { ui.aba = id; avisa(""); render(); scrollTo(0, 0); },
     fechaFolha: function () { folha.close(); },
-    pega: function (id) { if (ui.falta && repetido()) return; muda(function (v) { var i = acha(v.items, id); i.done = !i.done; }); },
-    item: editaItem, gasto: function (id) { editaGasto(id); },
-    fecha: function () { editaGasto("", carrinho(V())); },
-    dobra: function (id) { ui.fechadas[id] = ui.fechadas[id] == null ? id !== "pagos" : !ui.fechadas[id]; render(); },
-    fase: function (id) { ui.fase = +id; render(); }, falta: function () { ui.falta = !ui.falta; render(); }, gcat: function (id) { ui.gcat = id; render(); },
-    sugerida: function () { muda(function (v) { v.items = N.itensBase(v); }, "Lista sugerida pronta"); },
-    mandaLista: function () {
-      var v = V(), a = visiveis(v).filter(function (i) { return !i.done; });
-      if (!a.length) return avisa("Não falta nenhum item neste filtro.");
-      envia("*Lista de mercado, " + v.name + "*" + D.SECOES.map(function (s) { var x = a.filter(function (i) { return i.sec === s[0]; }); return x.length ? "\n\n*" + s[1] + "*\n" + x.map(function (i) { return "- " + i.name + ": " + qtd(v, i); }).join("\n") : ""; }).join(""));
-    },
-    refeicao: function (d) {
-      var c = acha(N.cardapio(V()).map(function (x) { return { id: x.date, m: x.meals }; }), d);
-      abre(quando(d), ["Café", "Almoço", "Jantar"].map(function (t, i) { return '<label class="f">' + t + '<textarea id="m' + i + '" rows="2" maxlength="200">' + esc(c.m[i]) + "</textarea></label>"; }).join("") + '<p class="s" style="margin-top:12px">Trocou o prato? Confira os itens na Lista, eles não mudam sozinhos.</p>' + bot("Salvar cardápio"),
-        function () { var m = [0, 1, 2].map(function (i) { return $("m" + i).value.trim(); }); folha.close(); muda(function (v) { v.menu[d] = m; }, "Cardápio salvo"); });
-    },
-    contribui: function () {
-      var v = V(), f = abre("Contribuição para a caixinha", dinheiro("ca", "Valor de cada pessoa") + '<div class="f">Quem deu<div class="chips" id="cq">' + v.people.filter(function (p) { return !p.kid; }).map(function (p) { return '<button type="button" class="chip" aria-pressed="false" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>"; }).join("") + '</div><button type="button" class="b" id="ct">Marcar todos</button></div>' + bot("Registrar contribuição"), function () {
-        var a = N.centavos($("ca").value), ids = [].map.call(f.querySelectorAll("[data-p][aria-pressed=true]"), function (b) { return b.dataset.p; });
-        if (!(a > 0)) return erro(f, "Digite quanto cada pessoa deu.", $("ca")); if (!ids.length) return erro(f, "Escolha quem deu.");
-        folha.close(); muda(function (v) { ids.forEach(function (p) { v.moves.push({ id: N.uid(), from: p, to: CAIXA, amount: a, date: N.hoje(), kind: "caixinha" }); }); }, R(a * ids.length) + " na caixinha");
-      });
-      var bs = f.querySelectorAll("[data-p]"); [].forEach.call(bs, function (b) { b.onclick = function () { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); }; });
-      $("ct").onclick = function () { [].forEach.call(bs, function (b) { b.setAttribute("aria-pressed", "true"); }); }; $("ca").focus();
-    },
+    nota: function () { editaGasto("", true); }, dep: editaDeposito, gasto: function (id) { editaGasto(id); },
+    pdf: function () { var v = V(), b; try { b = RELATORIO(v, R, cat); } catch (e) { return avisa("Não consegui gerar o PDF. Feche e abra o app de novo."); } arquivo("relatorio-" + (liso(v.name).replace(/[^a-z0-9]+/g, "-") || "viagem") + "-" + N.hoje() + ".pdf", b, "application/pdf"); },
+    gcat: function (id) { ui.gcat = id; render(); },
     pago: function (k) { if (repetido()) return; muda(function (v) { var t = N.acerto(v)[+k]; v.moves.push({ id: N.uid(), from: t.from.rep, to: t.to.rep, amount: t.amount, date: N.hoje(), kind: "acerto" }); }, "Pagamento registrado"); },
     mov: function (id) { var v = V(), m = acha(v.moves, id); confirma("Excluir este pagamento?", nome(v, m.from) + " para " + nome(v, m.to) + ", " + R(m.amount) + ". O acerto será recalculado.", "Excluir pagamento", function () { muda(function (v) { v.moves = v.moves.filter(function (x) { return x.id !== id; }); }, "Pagamento excluído"); }); },
     pix: function (id) { copia(acha(V().people, id).pix, "Chave Pix copiada"); },
     mandaAcerto: function () {
       var v = V(), ts = N.acerto(v);
-      envia("*Acerto da viagem, " + v.name + "*\nTotal gasto: " + R(gasto(v)) + "\n\n" + (ts.length ? ts.map(function (t) { var p = v.people.filter(function (p) { return t.to.key !== CAIXA && p.pix && N.unidade(v, p.id) === t.to.key; })[0]; return "- " + t.from.name + " paga " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("\n") : "Todos estão quites."));
+      envia("*Acerto da viagem, " + v.name + "*\nTotal gasto: " + R(gasto(v)) + "\nSaldo do caixa: " + R(N.caixa(v).saldo) + "\n\n" + (ts.length ? ts.map(function (t) { var p = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === t.to.key; })[0]; return "- " + t.from.name + " paga " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("\n") : "Todos estão quites."));
     },
     pessoa: editaPessoa,
     maisPessoa: function (k) { muda(function (v) { var b = k ? "Criança " : "Adulto ", n = 1; while (v.people.some(function (p) { return p.name === b + n; })) n++; v.people.push(N.pessoa(b + n, k)); }, k ? "Criança adicionada" : "Adulto adicionado"); },
     kid: function (k) { muda(function (v) { v.kidShare = +k; }); },
     novaViagem: function () {
-      var f = abre("Nova viagem", '<label class="f">Nome<input class="campo" id="nn" maxlength="40"></label><div class="dois"><label class="f">Chegada<input class="campo" id="ni" type="date"></label><label class="f">Saída<input class="campo" id="nf" type="date"></label><label class="f">Adultos<input class="campo" id="na" inputmode="numeric" value="2"></label><label class="f">Crianças<input class="campo" id="nk" inputmode="numeric" value="0"></label></div>' + bot("Criar viagem"), function () {
+      var f = abre("Nova viagem", '<label class="f">Nome<input class="campo" id="nn" maxlength="40"></label><div class="dois"><label class="f">Chegada<input class="campo" id="ni" type="date"></label><label class="f">Saída<input class="campo" id="nf" type="date"></label><label class="f">Adultos<input class="campo" id="na" inputmode="numeric" value="2"></label><label class="f">Crianças<input class="campo" id="nk" inputmode="numeric" value="0"></label></div>' + dinheiro("nc", "Dinheiro no caixa", null) + bot("Criar viagem"), function () {
         var a = Math.floor(+$("na").value), k = Math.floor(+$("nk").value), i = $("ni").value, s = $("nf").value;
         if (!$("nn").value.trim()) return erro(f, "Dê um nome para a viagem.", $("nn")); if (!i || !s) return erro(f, "Escolha as duas datas."); if (!datas(i, s)) return erro(f, "A saída precisa ser depois da chegada, em até 60 dias.");
         if (!(a >= 1 && a <= 60 && k >= 0 && k <= 60)) return erro(f, "Confira o número de pessoas.");
-        var n = N.novaViagem({ name: $("nn").value.trim(), start: i, end: s, adults: a, kids: k }); folha.close(); ui.aba = "lista"; muda(function () { S.trips.push(n); S.active = n.id; }, "Viagem criada"); scrollTo(0, 0);
+        var n = N.novaViagem({ name: $("nn").value.trim(), start: i, end: s, adults: a, kids: k, fund: N.centavos($("nc").value) || 0 }); folha.close(); ui.aba = "caixa"; muda(function () { S.trips.push(n); S.active = n.id; }, "Viagem criada"); scrollTo(0, 0);
       });
     },
-    apagaViagem: function () { var v = V(); confirma("Excluir " + v.name + "?", "A lista e os " + pl(v.expenses.length, "gasto", "gastos") + " desta viagem saem do aparelho.", "Excluir viagem", function () { muda(function () { S.trips = S.trips.filter(function (t) { return t !== v; }); S.active = S.trips[0].id; }, "Viagem excluída"); }); },
+    apagaViagem: function () { var v = V(); confirma("Excluir " + v.name + "?", "O caixa e os " + pl(v.expenses.length, "gasto", "gastos") + " desta viagem saem do aparelho.", "Excluir viagem", function () { muda(function () { S.trips = S.trips.filter(function (t) { return t !== v; }); S.active = S.trips[0].id; }, "Viagem excluída"); }); },
     baixa: function () { arquivo("viagem-backup-" + N.hoje() + ".json", JSON.stringify(S), "application/json"); },
     copia: function () { copia(JSON.stringify(S), "Backup copiado. Cole num lugar seguro."); },
     restaura: function () {
@@ -378,8 +379,8 @@
       $("rf").onchange = function () { var a = this.files[0]; if (!a) return; var r = new FileReader(); r.onload = function () { importa(r.result, f); }; r.onerror = function () { erro(f, "Não consegui abrir o arquivo."); }; r.readAsText(a); };
     },
     csv: function () {
-      var v = V(), l = [["Data", "Descrição", "Tipo", "Quem pagou", "Dividido entre", "Valor"]];
-      v.expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) { l.push([e.date, e.desc, cat(e.cat), nome(v, e.payer), N.quemDivide(v, e).map(function (p) { return p.name; }).join(", "), campoR(e.amount)]); });
+      var v = V(), l = [["Data", "Descrição", "Tipo", "Quem pagou", "Dividido entre", "Do caixa", "Do bolso", "Valor", "Itens"]];
+      v.expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) { l.push([e.date, e.desc, cat(e.cat), nome(v, e.payer), N.quemDivide(v, e).map(function (p) { return p.name; }).join(", "), campoR(e.fund), campoR(e.amount - e.fund), campoR(e.amount), e.items.map(function (i) { return i.name + ": " + campoR(i.total); }).join(" | ")]); });
       arquivo("gastos-" + v.start + ".csv", "\ufeff" + l.map(function (r) { return r.map(function (c) { c = String(c); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n"), "text/csv");
     },
     instala: function () { if (instalar) { instalar.prompt(); instalar = null; render(); } }
@@ -387,7 +388,7 @@
   function datas(a, b) { var n = N.entre(a, b); return n >= 0 && n < 60; }
   document.addEventListener("click", function (e) { var b = e.target.closest("[data-act]"); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b.dataset.id); });
   $("tela").addEventListener("input", function (e) {
-    if (e.target.id === "q") { ui.q = e.target.value; $("res").innerHTML = listaHTML(V()); }
+    if (e.target.id === "iq") { ui.iq = e.target.value; $("res").innerHTML = itensHTML(V()); }
     if (e.target.id === "gq") { ui.gq = e.target.value; $("res").innerHTML = gastosHTML(V()); }
   });
   $("tela").addEventListener("change", function (e) {
@@ -407,10 +408,18 @@
   /* ---------- Sem internet ---------- */
   var offline = "Para usar sem internet, abra o app pelo endereço dele no navegador uma vez, com conexão.", instalar = null;
   function atualizaOff(t) { offline = t; if ($("off")) $("off").textContent = t; }
+  function guardaLeitor() {
+    return caches.open("guaratuba-ocr-7.0.0").then(function (c) {
+      return NOTA.arquivos().reduce(function (p, a) { return p.then(function () { return c.match(a); }).then(function (t) { return t || c.add(a); }); }, Promise.resolve());
+    });
+  }
+  if (window.claude) offline = "Esta versão abre dentro do Claude e precisa de internet.";
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !window.SEM_SW) {
     atualizaOff("Guardando o app neste celular. Espere um instante com a internet ligada.");
     navigator.serviceWorker.register("sw.js").then(function (r) { return new Promise(function (sim, nao) { if (r.active) return sim(); var w = r.installing || r.waiting; w.addEventListener("statechange", function () { if (w.state === "activated") sim(); if (w.state === "redundant") nao(); }); }); }).then(function () {
-      atualizaOff("Pronto: o app já abre sem internet neste celular. No iPhone, toque em Compartilhar e em Adicionar à Tela de Início, e preencha os dados por esse ícone.");
+      var fim = " No iPhone, toque em Compartilhar e em Adicionar à Tela de Início, e preencha os dados por esse ícone.";
+      atualizaOff("O app já abre sem internet. Guardando o leitor de notas, cerca de 6 MB.");
+      return guardaLeitor().then(function () { atualizaOff("Pronto: o app e o leitor de notas funcionam sem internet neste celular." + fim); }, function () { atualizaOff("O app já abre sem internet, mas o leitor de notas ainda não foi guardado. Abra de novo com internet." + fim); });
     }).catch(function () { atualizaOff("Não consegui guardar o app neste celular. Recarregue a página com internet."); });
   }
   addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instalar = e; if (ui.aba === "grupo" && !folha.open) render(); });

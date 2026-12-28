@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Viagem Guaratuba</title>
-<meta name="claude:search" content="Aplicativo de viagem em grupo para celular. Monta a lista de mercado pela quantidade de pessoas e dias, mostra o cardápio da semana, registra gastos e calcula quem paga quem. Visual de praia com guarás vermelhos sobre a baía. Parecido com Splitwise somado a uma lista de compras.">
+<meta name="claude:search" content="Controle de gastos de viagem em grupo para celular. Mostra o saldo do caixa comum, lê a foto da nota fiscal e lista os itens, registra quem pagou, calcula o acerto e gera relatório em PDF. Visual de praia com guarás vermelhos sobre a baía. Parecido com Splitwise com leitor de cupom.">
 <meta name="theme-color" content="#ffc93c" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a3a42" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,8 +24,11 @@
 <dialog id="folha" aria-labelledby="folhaT"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <noscript>Este app precisa de JavaScript ligado.</noscript>
-<script src="dados.js"></script>
 <script src="nucleo.js"></script>
+<script src="nota.js"></script>
+<script src="libs/jsqr.js"></script>
+<script src="libs/jspdf.js"></script>
+<script src="relatorio.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

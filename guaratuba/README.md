@@ -1,6 +1,12 @@
 # Viagem Guaratuba
 
-App de celular, sem internet e sem cadastro, para a semana de Ano Novo: lista de mercado, cardápio, gastos e acerto entre as pessoas. Os dados ficam só no aparelho.
+App de celular para controlar o dinheiro da viagem: saldo do caixa, gastos com motivo e quem pagou, leitura de nota fiscal, acerto e relatório em PDF. Os dados ficam só no aparelho.
+
+## Como o caixa funciona
+
+- Começa com R$ 1.592,00 (muda em Caixa > Dinheiro colocado no caixa).
+- Compra de mercado desconta do caixa primeiro. O que passar do saldo fica como pago do bolso de quem comprou.
+- Só a parte paga do bolso entra no acerto entre as pessoas.
 
 ## Colocar no ar (uma vez)
 
@@ -8,22 +14,20 @@ App de celular, sem internet e sem cadastro, para a semana de Ano Novo: lista de
 2. Em **Branch**, escolha a branch que contém esta pasta, pasta `/ (root)`, e toque em **Save**.
 3. Espere cerca de um minuto e abra `https://kelvinmacedox.github.io/marketplace-habiliteja/guaratuba/` no celular.
 
-## Instalar no celular
+**Android (Chrome):** Grupo > Instalar no celular. **iPhone (Safari):** Compartilhar > Adicionar à Tela de Início, e preencha os dados pelo ícone.
 
-- **Android (Chrome):** aba Grupo > Instalar no celular, ou menu > Adicionar à tela inicial.
-- **iPhone (Safari):** Compartilhar > Adicionar à Tela de Início. Preencha os dados pelo ícone, não pelo Safari.
+Abra uma vez com internet e espere aparecer em Grupo "Pronto: o app e o leitor de notas funcionam sem internet".
 
-Abra uma vez com internet e confira em Grupo se aparece "Pronto: o app já abre sem internet".
+## Leitura da nota
+
+- Foto: lida no próprio celular com Tesseract, sem internet. Sempre confira os itens antes de salvar.
+- QR Code: se aparecer na foto, o app oferece o link da nota oficial. Copie o texto da página e use Colar texto para a lista exata.
+- Na versão publicada dentro do Claude, quem lê a foto é o Claude.
 
 ## Mudar o app
 
-- `dados.js`: itens, quantidades, preços estimados e cardápio.
-- `nucleo.js`: contas (quantidade, divisão, acerto, backup).
-- `app.js` e `app.css`: telas.
+- `nucleo.js`: contas do caixa, divisão, acerto e backup. `nota.js`: leitura da nota. `relatorio.js`: PDF. `app.js` e `app.css`: telas.
 - `sw.js`: aumente `VERSAO` a cada publicação, senão os celulares continuam com a versão antiga.
+- `libs/`: jsPDF 4.2.1 (MIT), jsQR 1.4.0 e Tesseract.js 7.0.0 (Apache 2.0). Fonte Gabarito (SIL OFL).
 
-Testes: `node --test testes/nucleo.test.js` e `node testes/app.e2e.js` (precisa do Playwright).
-
-`python3 testes/unico.py saida.html` junta tudo em um arquivo só, para demonstração.
-
-Fonte Gabarito sob licença SIL OFL (`fonte/LICENSE.txt`).
+Testes: `node --test testes/*.test.js` e `node testes/app.e2e.js` (precisa do Playwright). `python3 testes/unico.py saida.html` gera a versão de um arquivo só.

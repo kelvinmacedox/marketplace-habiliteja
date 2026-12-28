@@ -7,5 +7,5 @@ css = (r / "app.css").read_text().replace("fonte/gabarito.woff2", "data:font/wof
 h = re.sub(r'<link rel="(manifest|apple-touch-icon)".*\n', "", h)
 h = h.replace("icones/icone-192.png", "data:image/png;base64," + b64("icones/icone-192.png"))
 h = h.replace('<link rel="stylesheet" href="app.css">', "<style>" + css + "</style><script>window.SEM_SW=true</script>")
-h = re.sub(r'<script src="(.+?)"></script>', lambda m: "<script>" + (r / m[1]).read_text() + "</script>", h)
+h = re.sub(r'<script src="(.+?)"></script>', lambda m: "<script>" + (r / m[1]).read_text().replace("</script", "<\\/script") + "</script>", h)
 pathlib.Path(sys.argv[1]).write_text(h)
