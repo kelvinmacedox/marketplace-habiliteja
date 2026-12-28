@@ -29,7 +29,7 @@ Abra uma vez com internet e espere aparecer em Grupo "Pronto: o app e o leitor d
 ## Mudar o app
 
 - `nucleo.js`: contas do caixa, divisão, acerto e backup. `nota.js`: leitura da nota. `relatorio.js`: PDF em A5, com a fonte de `fonte/pdf.js`. `app.js` e `app.css`: telas.
-- `sw.js`: aumente `VERSAO` a cada publicação, senão os celulares continuam com a versão antiga.
+- `sw.js` e `app.js`: aumente `VERSAO` nos dois a cada publicação, senão os celulares continuam com a versão antiga.
 - `libs/`: jsPDF 4.2.1 (MIT), jsQR 1.4.0 e Tesseract.js 7.0.0 (Apache 2.0). Fonte Gabarito (SIL OFL).
 
 Testes: `node --test testes/*.test.js` e `node testes/app.e2e.js` (precisa do Playwright). `python3 testes/unico.py saida.html` gera a versão de um arquivo só.

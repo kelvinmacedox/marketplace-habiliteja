@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, KEY = "viagemGuaratuba.v2";
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 5; // igual ao número em sw.js
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }
@@ -126,7 +126,7 @@
       h += '<section><h2>Viagem</h2><p class="s">Nome e datas aparecem no relatório.</p><label class="f">Nome<input class="campo" id="vn" data-v="name" maxlength="40" value="' + esc(v.name) + '"></label><div class="dois"><label class="f">Chegada<input class="campo" id="vi" type="date" data-v="start" value="' + v.start + '"></label><label class="f">Saída<input class="campo" id="vf" type="date" data-v="end" value="' + v.end + '"></label></div>';
       if (S.trips.length > 1) h += '<label class="f">Viagem aberta<select class="campo" id="troca">' + S.trips.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t === v ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label>";
       h += '<div class="linha"><button class="b" data-act="novaViagem">Nova viagem</button>' + (S.trips.length > 1 ? '<button class="b d" data-act="apagaViagem">Excluir esta viagem</button>' : "") + "</div></section>";
-      h += '<section><h2>Uso sem internet</h2><p class="s" id="off">' + offline + "</p>" + (instalar ? '<div class="linha"><button class="b p" data-act="instala">Instalar no celular</button></div>' : "") + "</section>";
+      h += '<section><h2>Uso sem internet</h2><p class="s" id="off">' + offline + "</p>" + (instalar ? '<div class="linha"><button class="b p" data-act="instala">Instalar no celular</button></div>' : "") + '<p class="s" style="margin-top:10px">Versão ' + VERSAO + "</p></section>";
       return h + '<section><h2>Backup</h2><p class="s">Os dados ficam só neste celular. Guarde uma cópia antes de limpar o navegador ou trocar de aparelho. O backup do Caixa de Viagem também entra aqui, sem apagar esta viagem.</p><div class="linha"><button class="b" data-act="baixa">Salvar arquivo</button><button class="b" data-act="copia">Copiar como texto</button><button class="b" data-act="restaura">Restaurar</button><button class="b" data-act="csv">Planilha de gastos</button></div></section>';
     }
   };
@@ -485,6 +485,13 @@
   }
   if (window.claude) offline = "Esta versão abre dentro do Claude e precisa de internet.";
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !window.SEM_SW) {
+    /* Versão nova chegou: recarrega sozinho, mas nunca no meio de um lançamento. */
+    var tinha = !!navigator.serviceWorker.controller, recarregou = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!tinha) { tinha = true; return; } if (recarregou) return; recarregou = true;
+      if (folha.open) folha.addEventListener("close", function () { setTimeout(function () { location.reload(); }, 50); }, { once: true }); else location.reload();
+    });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) navigator.serviceWorker.getRegistration().then(function (r) { if (r) return r.update(); }).catch(function () {}); });
     atualizaOff("Guardando o app neste celular. Espere um instante com a internet ligada.");
     navigator.serviceWorker.register("sw.js").then(function (r) { return new Promise(function (sim, nao) { if (r.active) return sim(); var w = r.installing || r.waiting; w.addEventListener("statechange", function () { if (w.state === "activated") sim(); if (w.state === "redundant") nao(); }); }); }).then(function () {
       var fim = " No iPhone, toque em Compartilhar e em Adicionar à Tela de Início, e preencha os dados por esse ícone.";
