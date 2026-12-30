@@ -46,6 +46,6 @@ test("item de uma pessoa fica só na conta dela", () => {
   gasto(v, { amount: 1000, payer: b.id, items: [it(1000, b.id)] }); ok.equal(N.acerto(v)[0].amount, 1399); quita(v); });
 test("famílias por lista: o primeiro paga pela soma de todos", () => {
   const v = nova(); v.people[2].name = "Zé"; gasto(v, { amount: 1300, payer: v.people[2].id });
-  const l = N.lerFamilias("Rafa: Sandra, Gabi e Dany\n\nZe\nBruno e Heloisa"); ok.deepEqual(l, [["Rafa", "Sandra", "Gabi", "Dany"], ["Ze"], ["Bruno", "Heloisa"]]);
+  const l = N.lerFamilias("Ana: Beto, Carla e Duda\n\nZe\nEdu e Fernanda"); ok.deepEqual(l, [["Ana", "Beto", "Carla", "Duda"], ["Ze"], ["Edu", "Fernanda"]]);
   const sobra = N.montaFamilias(v, l); ok.equal(sobra.length, 6); ok.equal(v.people.length, 15); ok.equal(v.people[2].name, "Zé");
-  const s = N.saldos(v).find(s => s.name === "Rafa"); ok.equal(s.share, 400); ok.deepEqual(s.com, ["Sandra", "Gabi", "Dany"]); ok.equal(N.extrato(v, s.rep).membros.reduce((a, m) => a + m.parte, 0), 400); quita(v); });
+  const s = N.saldos(v).find(s => s.name === "Ana"); ok.equal(s.share, 400); ok.deepEqual(s.com, ["Beto", "Carla", "Duda"]); ok.equal(N.extrato(v, s.rep).membros.reduce((a, m) => a + m.parte, 0), 400); quita(v); });

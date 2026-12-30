@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 6; // igual ao número em sw.js
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 7; // igual ao número em sw.js
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }

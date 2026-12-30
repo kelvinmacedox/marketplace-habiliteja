@@ -140,7 +140,7 @@
     return saldos(v).filter(function (s) { return s.paid || s.share || s.sent || s.got || v.people.some(function (p) { return !p.kid && unidade(v, p.id) === s.key; }); });
   }
 
-  /* "Rafa: Sandra, Gabi e Dany" -> [["Rafa", "Sandra", "Gabi", "Dany"]]. O primeiro de cada linha é quem paga. */
+  /* "Ana: Beto, Carla e Duda" -> [["Ana", "Beto", "Carla", "Duda"]]. O primeiro de cada linha é quem paga. */
   function lerFamilias(t) {
     return String(t).split(/\n/).map(function (l) { return l.split(/[:,;+]|\s+e\s+/i).map(function (n) { return n.replace(/^[\s\-*•]+|\s+$/g, "").slice(0, 40); }).filter(Boolean); }).filter(function (a) { return a.length; });
   }
