@@ -25,7 +25,7 @@ test("acerto zera todo mundo, com casal, caixinha e criança", () => {
   ok.equal(N.saldos(v).reduce((a, s) => a + s.net, 0), 0); ok.equal(N.saldos(v).filter(s => s.key.startsWith("g:")).length, 1); quita(v); });
 test("acerto aleatório: zera e usa no máximo n-1 pagamentos", () => {
   for (let k = 0; k < 300; k++) { const v = nova(); for (let i = 0; i < 12; i++) gasto(v, { amount: 1 + Math.floor(Math.random() * 90000), payer: v.people[Math.floor(Math.random() * 13)].id, parts: Math.random() < .5 ? null : v.people.filter(() => Math.random() < .5).map(p => p.id) }); ok.ok(N.acerto(v).length <= 14); quita(v); } });
-test("backup v3 volta igual", () => { const v = nova(); gasto(v, { amount: 500, fund: 200, payer: v.people[1].id, created: 5, items: [{ name: "Pão", qty: 2, unit: "un", total: 500 }] }); ok.deepEqual(N.lerBackup(JSON.stringify({ v: 3, active: v.id, trips: [v] })).trips[0], v); });
+test("backup v3 volta igual", () => { const v = nova(); gasto(v, { amount: 500, fund: 200, payer: v.people[1].id, created: 5, items: [{ name: "Pão", qty: 2, unit: "un", total: 500, who: "" }] }); ok.deepEqual(N.lerBackup(JSON.stringify({ v: 3, active: v.id, trips: [v] })).trips[0], v); });
 test("versão com lista vira caixa de R$ 1.592 e mantém nomes e gastos", () => {
   const v = nova(); delete v.deposits; v.items = [{}]; v.name = "Guaratuba"; v.people[0].name = "Ana"; v.expenses = [{ id: "e", amount: 700, desc: "Gelo", cat: "merc", date: v.start, payer: v.people[0].id, parts: null }];
   const r = N.lerBackup(JSON.stringify({ v: 2, active: v.id, trips: [v] })).trips[0]; ok.equal(N.caixa(r).saldo, 159200); ok.equal(r.people[0].name, "Ana"); ok.equal(r.expenses[0].fund, 0); });
@@ -39,3 +39,13 @@ test("conta de cada pessoa bate com o acerto", () => {
   const x = N.extrato(v, a.id), y = N.extrato(v, c.id);
   ok.equal(x.s.net, 120000); ok.equal(soma(x.recebe.map(t => t.amount)), 120000); ok.equal(x.paga.length, 0); ok.equal(y.s.net, -10900); ok.equal(soma(y.paga.map(t => t.amount)), 10900); ok.equal(soma(y.gastos.map(g => g.parte)), 10900);
   ok.equal(N.extrato(v, b.id).fundo, 5000); ok.equal(N.perfis(v).length, 13); });
+test("item de uma pessoa fica só na conta dela", () => {
+  const v = nova(), [a, b] = v.people, it = (total, who) => ({ name: "x", qty: 1, unit: "un", total, who });
+  gasto(v, { amount: 7068, fund: 5669, payer: a.id, items: [it(5669, ""), it(1399, b.id)] });
+  ok.deepEqual(N.acerto(v).map(t => [t.from.rep, t.to.rep, t.amount]), [[b.id, a.id, 1399]]); ok.deepEqual(N.partes(v.expenses[0]), { fundo: 5669, proprio: 1399, resto: 0, donos: { [b.id]: 1399 } });
+  gasto(v, { amount: 1000, payer: b.id, items: [it(1000, b.id)] }); ok.equal(N.acerto(v)[0].amount, 1399); quita(v); });
+test("famílias por lista: o primeiro paga pela soma de todos", () => {
+  const v = nova(); v.people[2].name = "Zé"; gasto(v, { amount: 1300, payer: v.people[2].id });
+  const l = N.lerFamilias("Rafa: Sandra, Gabi e Dany\n\nZe\nBruno e Heloisa"); ok.deepEqual(l, [["Rafa", "Sandra", "Gabi", "Dany"], ["Ze"], ["Bruno", "Heloisa"]]);
+  const sobra = N.montaFamilias(v, l); ok.equal(sobra.length, 6); ok.equal(v.people.length, 15); ok.equal(v.people[2].name, "Zé");
+  const s = N.saldos(v).find(s => s.name === "Rafa"); ok.equal(s.share, 400); ok.deepEqual(s.com, ["Sandra", "Gabi", "Dany"]); ok.equal(N.extrato(v, s.rep).membros.reduce((a, m) => a + m.parte, 0), 400); quita(v); });

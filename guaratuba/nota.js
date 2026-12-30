@@ -8,8 +8,8 @@
   function item(n, q, u, t) { return { name: n.replace(/\s+/g, " ").trim().slice(0, 80), qty: q, unit: (u || "un").toLowerCase(), total: t }; }
 
   function lerTexto(texto) {
-    var t = String(texto).replace(/\u00a0/g, " "), r = { items: [], total: null, date: "" }, em = /Emiss[ãa]o:?\s*(\d\d)\/(\d\d)\/(\d{4})/i.exec(t);
-    if (em) r.date = em[3] + "-" + em[2] + "-" + em[1];
+    var t = String(texto).replace(/\u00a0/g, " "), r = { items: [], total: null, date: "" }, em = /Emis[a-zã]*\.?:?\s*(\d\d)\/(\d\d)\/(\d{4}|\d\d)\b/i.exec(t) || /\b(\d\d)\/(\d\d)\/(\d{4}|\d\d)\b/.exec(t);
+    if (em && +em[1] <= 31 && +em[2] <= 12 && +em[1] && +em[2]) r.date = (em[3].length === 2 ? "20" : "") + em[3] + "-" + em[2] + "-" + em[1];
     /* Texto copiado da página oficial da Receita Estadual: formato fixo, leitura exata. */
     var re = /([^\n]*\S)\s*\(\s*C[óo]digo:?[^)]*\)\s*Qtde\.?:?\s*([\d.,]+)\s*UN:?\s*([A-Za-z]+)\d*\s*Vl\.?\s*Unit\.?:?\s*[\d.,]+\s*Vl\.?\s*Total\s*([\d.,]+)/gi, m;
     while ((m = re.exec(t))) r.items.push(item(m[1], qtd(m[2]), m[3], N.centavos(m[4])));
@@ -19,13 +19,16 @@
       return r;
     }
     /* Texto lido da foto do cupom. */
-    var fim = false, antes = "", pagar = null, total = null;
+    var fim = false, antes = "", pagar = null, total = null, sub = null, fora = [];
     t.split(/\n/).forEach(function (l) {
       l = l.replace(/[|_~“”"'`´]/g, " ").replace(/R\s?[$S]\s?/g, " ").replace(/(\d)\s?([.,])\s?(\d{2})(?!\d)/g, "$1$2$3").replace(/\s+/g, " ").trim();
       if (!l) return;
+      var ca = /item\D{0,12}(\d{1,3})\s*cancelad/i.exec(l); if (ca) { fora.push(+ca[1] - 1); return; }
+      /* "@Nome" no fim da linha marca o item como só daquela pessoa */
+      var de = /\s@(.+)$/.exec(l), dono = de ? de[1].trim() : ""; if (de) l = l.slice(0, de.index);
       var p = /^(.*?)\s*((?:\d{1,3}(?:\.\d{3})+|\d+)[.,]\d{2})\s*[-.]?\s*[A-Za-z]{0,2}\d?[.\-]?$/.exec(l), v = p ? N.centavos(p[2]) : null;
       if (/valor\s*a\s*pagar|total\s*a\s*pagar/i.test(l)) { if (v) pagar = v; if (r.items.length) fim = true; return; }
-      if (/\btotal\b/i.test(l) && /valor|^total|sub|qtd|itens/i.test(l)) { if (v && !/qtd|itens/i.test(l) && total == null) total = v; if (r.items.length) fim = true; return; }
+      if (/\b(?:sub)?total\b/i.test(l) && /valor|^total|sub|qtd|itens/i.test(l)) { if (v && !/qtd|qtde|itens|tribut/i.test(l)) { if (/sub/i.test(l)) sub = v; else if (total == null) total = v; } if (r.items.length) fim = true; return; }
       if (/forma\s*(de)?\s*pag/i.test(l)) { if (r.items.length) fim = true; return; }
       if (fim) return;
       if (/descri[cç]|vl\.?\s*unit|vl\.?\s*total|c[oó]digo\s/i.test(l)) { r.items = []; antes = ""; return; }
@@ -37,9 +40,10 @@
       var nm = limpaNome(q ? p[1].slice(0, q.index) : p[1]);
       if (!/[A-Za-zÀ-ú]{3}/.test(nm)) { if (!antes) return; nm = limpaNome(antes); }
       antes = "";
-      if (/[A-Za-zÀ-ú]{2}/.test(nm)) r.items.push(item(nm, q ? qtd(q[1]) : 1, q ? q[2] : "un", v));
+      if (/[A-Za-zÀ-ú]{2}/.test(nm)) { r.items.push(item(nm, q ? qtd(q[1]) : 1, q ? q[2] : "un", v)); if (dono) r.items[r.items.length - 1].dono = dono; }
     });
-    r.total = pagar || total;
+    r.items = r.items.filter(function (_, i) { return fora.indexOf(i) < 0; });
+    r.total = pagar || total || sub;
     return r;
   }
   /* Tira número de ordem e código de barras do começo. */
@@ -71,27 +75,51 @@
       var r = lerTexto(d.body.textContent); if (!r.items.length) throw 0; return r;
     }, function (e) { clearTimeout(t); throw e; });
   }
-  /* Um quadro da câmera: devolve a nota se houver QR Code oficial nele. */
-  function qrNoVideo(video, c) {
-    var W = video.videoWidth, H = video.videoHeight; if (!W || !g.jsQR) return null;
-    var l = Math.min(W, H), e = Math.min(1, 900 / l), x = c.getContext("2d", { willReadFrequently: true }); c.width = c.height = Math.round(l * e);
-    x.drawImage(video, (W - l) / 2, (H - l) / 2, l, l, 0, 0, c.width, c.height);
-    var q = g.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" });
-    return q && q.data ? lerQR(q.data) || { outro: true } : null;
+  /* ---------- QR Code ----------
+     Impressora de cupom gasta deixa riscos brancos no código. Cada tentativa engrossa o preto numa medida diferente e suaviza. */
+  var LADO = 900, TENTA = [[0], [9], [3], [11], [7], [13], [9, 1], [5, 1]];
+  function fecha(g, L, k, emPe) {
+    var o = new Uint8Array(g.length), r = k >> 1, d = emPe ? L : 1, x, y, j, a, m, i, p;
+    for (y = 0; y < L; y++) for (x = 0; x < L; x++) { i = y * L + x; p = emPe ? y : x; m = 255; for (j = -r; j <= r; j++) { a = p + j; if (a >= 0 && a < L && g[i + j * d] < m) m = g[i + j * d]; } o[i] = m; }
+    for (var n = 0; n < 5; n++) { var b = new Uint8Array(o); for (y = 1; y < L - 1; y++) for (x = 1; x < L - 1; x++) { i = y * L + x; b[i] = (o[i] * 4 + (o[i - 1] + o[i + 1] + o[i - L] + o[i + L]) * 2 + o[i - L - 1] + o[i - L + 1] + o[i + L - 1] + o[i + L + 1]) >> 4; } o = b; }
+    return o;
+  }
+  var pronto;
+  function zxing() {
+    return pronto = pronto || Promise.resolve().then(function () {
+      var o = g.ZXING_B64 ? { wasmBinary: Uint8Array.from(atob(g.ZXING_B64), function (c) { return c.charCodeAt(0); }).buffer } : { locateFile: function () { return new URL("libs/zxing_reader.wasm", document.baseURI).href; } };
+      return g.ZXingWASM.prepareZXingModule({ overrides: o, fireImmediately: true });
+    }).catch(function (e) { pronto = null; throw e; });
+  }
+  /* Uma tentativa num canvas quadrado: a nota, { outro: true } se for outro código, ou null. */
+  function tentaQR(c, vez) {
+    var L = c.width, x = c.getContext("2d", { willReadFrequently: true }), d = x.getImageData(0, 0, L, L), t = TENTA[vez % TENTA.length], p = d.data, i;
+    if (t[0]) { var G = new Uint8Array(L * L); for (i = 0; i < G.length; i++) G[i] = (p[i * 4] * 77 + p[i * 4 + 1] * 150 + p[i * 4 + 2] * 29) >> 8; G = fecha(G, L, t[0], t[1]); for (i = 0; i < G.length; i++) p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = G[i]; }
+    return zxing().then(function () { return g.ZXingWASM.readBarcodes(d, { formats: ["QRCode"], tryHarder: true, maxNumberOfSymbols: 1 }); }).then(function (r) { return r[0] && r[0].text ? lerQR(r[0].text) || { outro: true } : null; });
+  }
+  function quadro(fonte, x, y, l, c) { c.width = c.height = LADO; var k = c.getContext("2d", { willReadFrequently: true }); k.imageSmoothingQuality = "high"; k.drawImage(fonte, x, y, l, l, 0, 0, LADO, LADO); return c; }
+  function qrNoVideo(video, c, vez) {
+    var W = video.videoWidth, H = video.videoHeight; if (!W) return Promise.resolve(null);
+    var l = Math.min(W, H); return tentaQR(quadro(video, (W - l) / 2, (H - l) / 2, l, c), vez);
+  }
+  /* Na foto o código pode ser pequeno: procura os pedaços com mais contraste e tenta neles. */
+  function achaQR(img, avisa) {
+    var W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"), m = tela(img, 400, 400 * H / W), w = m.width, h = m.height, p = m.getContext("2d").getImageData(0, 0, w, h).data, js = [], x, y;
+    function peso(x0, y0, l) { var s = 0, n = 0; for (var b = y0; b < y0 + l; b += 2) for (var a = x0; a < x0 + l - 1; a += 2) { if (a + 1 >= w || b + 1 >= h) continue; var i = (b * w + a) * 4; if (Math.abs(p[i] - p[i + 4]) + Math.abs(p[i] - p[i + w * 4]) > 45) s++; n++; } return n ? s / n : 0; }
+    [.24, .42].forEach(function (f) { var l = Math.round(w * f), pa = Math.round(l / 3); for (y = 0; y < h - l / 2; y += pa) for (x = 0; x < w - l / 2; x += pa) js.push([peso(x, y, l), x, y, l]); });
+    js.sort(function (a, b) { return b[0] - a[0]; }); js = [[0, 0, 0, Math.min(w, h)]].concat(js.slice(0, 14));
+    var fila = []; [1, 2, 4, 3].forEach(function (t) { js.forEach(function (j) { fila.push([j, t]); }); }); fila.unshift([js[0], 0]);
+    var e = W / w, fimEm = Date.now() + 15000;
+    return (function prox(i) {
+      if (i >= fila.length || Date.now() > fimEm) return Promise.resolve(null);
+      if (i % 5 === 0) avisa("Procurando o QR Code");
+      var j = fila[i][0]; return tentaQR(quadro(img, j[1] * e, j[2] * e, j[3] * e, c), fila[i][1]).then(function (q) { return q && q.url ? q : prox(i + 1); });
+    })(0).catch(function () { return null; });
   }
 
   /* ---------- Foto ---------- */
   function tela(img, w, h) { var c = document.createElement("canvas"); c.width = Math.round(w); c.height = Math.round(h); var x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); return c; }
   function abreFoto(f) { return new Promise(function (sim, nao) { var i = new Image(), u = URL.createObjectURL(f); i.onload = function () { sim(i); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }; i.onerror = function () { URL.revokeObjectURL(u); nao({ msg: "Não consegui abrir esta foto. Tente outra." }); }; i.src = u; }); }
-  function achaQR(img) {
-    var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-    if (g.jsQR) for (var k = 0, a = [900, 1700]; k < a.length; k++) {
-      var e = Math.min(1, a[k] / Math.min(W, H)), c = tela(img, W * e, H * e), d = c.getContext("2d").getImageData(0, 0, c.width, c.height), q = g.jsQR(d.data, c.width, c.height);
-      if (q && q.data) { var r = lerQR(q.data); if (r) return r; }
-      if (e === 1) break;
-    }
-    return null;
-  }
   /* Foto deitada: cupom é sempre mais alto que largo. */
   function deitada(img) { return img.naturalWidth > img.naturalHeight * 1.15; }
   function gira(img, sentido) {
@@ -157,8 +185,11 @@
   function lerFoto(arq, avisa) {
     avisa("Abrindo a foto");
     return abreFoto(arq).then(function (img) {
-      var qr = null; try { qr = achaQR(img); } catch (e) {}
-      return (g.claude && g.claude.use ? comClaude : noCelular)(img, avisa).then(function (r) { r.qr = qr; return r; }, function (e) { return { items: [], total: null, qr: qr, erro: e.msg || "Não consegui ler esta foto." }; });
+      return achaQR(img, avisa).then(function (qr) {
+        /* Com o QR Code em mãos a lista oficial é melhor que a foto. */
+        if (qr && navigator.onLine !== false) return { items: [], total: null, qr: qr };
+        return (g.claude && g.claude.use ? comClaude : noCelular)(img, avisa).then(function (r) { r.qr = qr; return r; }, function (e) { return { items: [], total: null, qr: qr, erro: e.msg || "Não consegui ler esta foto." }; });
+      });
     });
   }
   g.NOTA = { lerTexto: lerTexto, junta: junta, buscaQR: buscaQR, qrNoVideo: qrNoVideo, lerQR: lerQR, lerFoto: lerFoto, arquivos: arquivos };

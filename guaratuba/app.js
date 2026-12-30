@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 5; // igual ao número em sw.js
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 6; // igual ao número em sw.js
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }
@@ -83,8 +83,9 @@
     return '<div class="dois origens">' + b("cx", "fundo", "Pago com o caixa", c, "Não precisa dividir") + b("ps", "pessoal", "Gastos pessoais", tot - c, tot - c ? "Para dividir" : "Nada para dividir") + "</div>";
   }
   function selo(e) {
-    var o = e.amount - e.fund;
-    return (e.fund ? '<span class="selo fundo">Caixa' + (o ? " " + R(e.fund) : "") + "</span>" : "") + (o ? '<span class="selo pessoal">Pessoal' + (e.fund ? " " + R(o) : "") + "</span>" : "");
+    var p = N.partes(e), v = V(), so = [p.fundo, p.resto].concat(Object.keys(p.donos)).filter(Boolean).length < 2;
+    function b(cls, r, val) { return '<span class="selo ' + cls + '">' + esc(r) + (so ? "" : " " + R(val)) + "</span>"; }
+    return (p.fundo ? b("fundo", "Caixa", p.fundo) : "") + (p.resto ? b("pessoal", "Pessoal", p.resto) : "") + Object.keys(p.donos).map(function (id) { return b("pessoal", "Só de " + nome(v, id), p.donos[id]); }).join("");
   }
   function situacao(s) { return '<span class="v ' + (s.net < 0 ? "neg" : s.net > 0 ? "pos" : "") + '">' + (s.net ? '<span class="n">' + R(Math.abs(s.net)) + "</span><small>" + (s.net < 0 ? "precisa pagar" : "tem a receber") + "</small>" : "Em dia") + "</span>"; }
 
@@ -109,7 +110,7 @@
     },
     acerto: function (v) {
       var ts = N.acerto(v), ss = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), pess = gasto(v) - N.caixa(v).sai, para = {}, h;
-      h = "<section><h2>" + (ts.length ? R(pess) + " em gastos pessoais" : pess ? "Todos estão quites" : "Nada para dividir ainda") + '</h2><p class="s">' + (pess ? "Só o que saiu do bolso de alguém é dividido. O caixa não entra." : "Enquanto o caixa cobrir as compras, ninguém deve nada.") + " Toque em um nome para ver a conta da pessoa.</p><ul class=\"perfis\">" + ss.map(function (s) { return '<li><button class="ed" data-act="perfil" data-id="' + esc(s.rep) + '"><i class="av" aria-hidden="true">' + ini(s.name) + "</i><span><b>" + esc(s.name) + "</b></span>" + situacao(s) + "</button></li>"; }).join("") + "</ul></section>";
+      h = "<section><h2>" + (ts.length ? R(pess) + " em gastos pessoais" : pess ? "Todos estão quites" : "Nada para dividir ainda") + '</h2><p class="s">' + (pess ? "Só o que saiu do bolso de alguém é dividido. O caixa não entra." : "Enquanto o caixa cobrir as compras, ninguém deve nada.") + " Toque em um nome para ver a conta da pessoa.</p><ul class=\"perfis\">" + ss.map(function (s) { return '<li><button class="ed" data-act="perfil" data-id="' + esc(s.rep) + '"><i class="av" aria-hidden="true">' + ini(s.name) + "</i><span><b>" + esc(s.name) + "</b>" + (s.com.length ? "<small>com " + esc(lista(s.com)) + "</small>" : "") + "</span>" + situacao(s) + "</button></li>"; }).join("") + "</ul></section>";
       if (ts.length) {
         ts.forEach(function (t, i) { (para[t.to.key] = para[t.to.key] || []).push([t, i]); });
         h += '<section><h2>Quem paga quem</h2><p class="s">' + (ts.length === 1 ? "Falta 1 pagamento" : "Faltam " + ts.length + " pagamentos") + " para todos ficarem quites.</p>" + Object.keys(para).map(function (k) { return '<div class="recebe"><p><b>' + esc(para[k][0][0].to.name) + ' recebe</b><b class="n">' + R(para[k].reduce(function (a, t) { return a + t[0].amount; }, 0)) + "</b></p>" + pagtos(v, para[k], "from") + "</div>"; }).join("") + '<div class="linha"><button class="b p" data-act="pdfDivisao">PDF da divisão</button><button class="b" data-act="mandaAcerto">Enviar pelo WhatsApp</button></div></section>';
@@ -118,11 +119,13 @@
       return h;
     },
     grupo: function (v) {
-      var h = '<section><h2>Pessoas</h2><p class="s">Troque os nomes direto aqui. Em Opções ficam a família que acerta junto, o Pix e se a pessoa bebe.</p>' + v.people.map(function (p, i) {
-        var t = [p.kid ? "criança" : "", p.group && "acerta com " + p.group, !p.kid && !p.drinks ? "não bebe" : "", p.pix ? "Pix salvo" : ""].filter(Boolean).join(", ");
+      var h = '<section><h2>Pessoas</h2><p class="s">Troque os nomes direto aqui. Em Opções ficam o Pix, se é criança e se bebe.</p>' + v.people.map(function (p, i) {
+        var t = [p.kid ? "criança" : "", p.pays ? "paga pela família" : p.group && "na conta de " + (chefe(v, p) || p.group), !p.kid && !p.drinks ? "não bebe" : "", p.pix ? "Pix salvo" : ""].filter(Boolean).join(", ");
         return '<div class="gente"><input class="campo" data-nome="' + esc(p.id) + '" id="nome' + i + '" maxlength="40" aria-label="Nome de ' + esc(p.name) + '" value="' + esc(p.name) + '" enterkeyhint="next" autocomplete="off"><button class="b" data-act="pessoa" data-id="' + esc(p.id) + '" aria-label="Opções de ' + esc(p.name) + '">Opções</button>' + (t ? "<small>" + esc(t) + "</small>" : "") + "</div>";
       }).join("") + '<div class="linha"><button class="b" data-act="maisPessoa" data-id="">Adicionar adulto</button><button class="b" data-act="maisPessoa" data-id="1">Adicionar criança</button></div></section>';
-      h += '<section><h2>Parte das crianças nos gastos</h2><div class="chips" role="group" aria-label="Parte das crianças">' + [[0, "Não pagam"], [.5, "Metade"], [1, "Inteira"]].map(function (k) { return chip("kid", k[0], k[1], v.kidShare === k[0]); }).join("") + "</div>" + (v.kidShare && v.people.some(function (p) { return p.kid && !p.group; }) ? '<p class="s">Em Opções, coloque cada criança na família de um adulto. Assim a parte dela entra na conta dele.</p>' : "") + "</section>";
+      var fs = familias(v);
+      h = '<section><h2>Famílias</h2><p class="s">A parte de todos da família é somada e uma pessoa paga por todos.</p>' + fs.map(function (f) { return '<button class="fam" data-act="familia" data-id="' + esc(f[0].group) + '"><i class="av" aria-hidden="true">' + ini(f[0].name) + "</i><span><b>" + esc(f[0].name) + (f[0].pays ? " paga" : "") + "</b><small>" + esc(lista(f.map(function (p) { return p.name; }))) + "</small></span></button>"; }).join("") + '<div class="linha"><button class="b p" data-act="familia" data-id="">Nova família</button><button class="b" data-act="listaFamilias">Montar todas por lista</button></div></section>' + h;
+      h += '<section><h2>Parte das crianças nos gastos</h2><div class="chips" role="group" aria-label="Parte das crianças">' + [[0, "Não pagam"], [.5, "Metade"], [1, "Inteira"]].map(function (k) { return chip("kid", k[0], k[1], v.kidShare === k[0]); }).join("") + "</div>" + (v.kidShare && v.people.some(function (p) { return p.kid && !p.group; }) ? '<p class="s">Em Famílias, coloque cada criança em uma família. Assim a parte dela entra na conta dele.</p>' : "") + "</section>";
       h += '<section><h2>Viagem</h2><p class="s">Nome e datas aparecem no relatório.</p><label class="f">Nome<input class="campo" id="vn" data-v="name" maxlength="40" value="' + esc(v.name) + '"></label><div class="dois"><label class="f">Chegada<input class="campo" id="vi" type="date" data-v="start" value="' + v.start + '"></label><label class="f">Saída<input class="campo" id="vf" type="date" data-v="end" value="' + v.end + '"></label></div>';
       if (S.trips.length > 1) h += '<label class="f">Viagem aberta<select class="campo" id="troca">' + S.trips.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t === v ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></label>";
       h += '<div class="linha"><button class="b" data-act="novaViagem">Nova viagem</button>' + (S.trips.length > 1 ? '<button class="b d" data-act="apagaViagem">Excluir esta viagem</button>' : "") + "</div></section>";
@@ -137,8 +140,16 @@
       return '<li><span>' + (lado === "from" ? "de " : "para ") + "<b>" + esc(t[lado].name) + '</b></span><b class="n">' + R(t.amount) + '</b><button type="button" class="b" data-act="pago" data-id="' + x[1] + '" aria-label="Marcar como pago: ' + esc(t.from.name) + " para " + esc(t.to.name) + '">Já pagou</button>' + (p ? '<button type="button" class="b pix" data-act="pix" data-id="' + esc(p.id) + '">Copiar Pix de ' + esc(t.to.name) + "</button>" : "") + "</li>";
     }).join("") + "</ul>";
   }
+  function lista(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1]; }
   function pixDe(v, k) { return v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === k; })[0]; }
-  function listaItens(a) { return '<ul class="itens">' + a.map(function (i) { return "<li><span><b>" + esc(i.name) + "</b><small>" + num(i.qty) + " " + esc(i.unit) + '</small></span><span class="n v">' + R(i.total) + "</span></li>"; }).join("") + "</ul>"; }
+  function listaItens(a) { return '<ul class="itens">' + a.map(function (i) { return "<li><span><b>" + esc(i.name) + "</b><small>" + num(i.qty) + " " + esc(i.unit) + "</small>" + (i.who ? '<span class="selo pessoal">Só de ' + esc(nome(V(), i.who)) + "</span>" : "") + '</span><span class="n v">' + R(i.total) + "</span></li>"; }).join("") + "</ul>"; }
+  function mesma(a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); }
+  function chefe(v, p) { var c = v.people.filter(function (x) { return x.pays && mesma(x.group, p.group); })[0]; return c ? c.name : ""; }
+  /* Famílias com o pagador em primeiro lugar. */
+  function familias(v) {
+    var m = {}; v.people.forEach(function (p) { var k = p.group.trim().toLowerCase(); if (k) (m[k] = m[k] || []).push(p); });
+    return Object.keys(m).map(function (k) { return m[k].sort(function (a, b) { return b.pays - a.pays; }); });
+  }
   function gastosHTML(v) {
     var q = liso(ui.gq), d = "";
     var a = v.expenses.filter(function (e) { return (!ui.gcat || e.cat === ui.gcat) && (!ui.orig || (ui.orig === "cx" ? e.fund : e.amount > e.fund)) && (!q || liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
@@ -193,7 +204,7 @@
     var sel = {}; (e ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
     var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
     var f = abre(e ? "Editar gasto" : "Novo gasto",
-      '<div class="ler"><b>Nota fiscal</b><p class="s">O QR Code fica no fim da nota e traz a lista exata.</p><div id="cam" hidden><video id="vid" playsinline muted></video><p>Aponte para o QR Code da nota</p><button type="button" class="b" id="camx">Fechar câmera</button></div><button type="button" class="b p w" id="nqr">' + ic("qr") + 'Ler QR Code</button><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b p" id="nok">Ler texto</button></div></div><div id="nst" class="s" role="status"></div></div>' +
+      '<div class="ler"><b>Nota fiscal</b><p class="s">O QR Code fica no fim da nota e traz a lista exata.</p><div id="cam" hidden><video id="vid" playsinline muted></video><p>Encha o quadro com o QR Code e segure firme</p><button type="button" class="b" id="camx">Fechar câmera</button></div><button type="button" class="b p w" id="nqr">' + ic("qr") + 'Ler QR Code</button><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b p" id="nok">Ler texto</button></div></div><div id="nst" class="s" role="status"></div></div>' +
       dinheiro("ga", "Valor", e ? e.amount : null) +
       '<label class="f">Motivo<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : "") + '"></label>' +
       '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
@@ -201,7 +212,7 @@
       '<div class="f">De onde saiu o dinheiro<div class="chips" role="radiogroup" aria-label="De onde saiu o dinheiro" id="gorigem"></div><small id="gx" role="status"></small></div>' +
       '<div class="f" id="gdv">Dividir o gasto pessoal entre<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
       '<label class="f">Data<input class="campo" id="gt" type="date" value="' + (e ? e.date : N.hoje()) + '"></label>' +
-      '<div class="f">Itens comprados<div id="gi"></div><small id="gs"></small><div class="linha"><button type="button" class="b" id="gmais">Adicionar item</button></div></div>' +
+      '<div class="f">Itens comprados<p class="s" id="gaj" hidden>Alguém pegou algo para si? Em "Para quem", escolha a pessoa: o item sai do caixa e fica só na conta dela. O × tira o item da nota e desconta do valor.</p><div id="gi"></div><small id="gs"></small><div class="linha"><button type="button" class="b" id="gmais">Adicionar item</button></div></div>' +
       bot(e ? "Salvar gasto" : "Adicionar gasto", e ? '<button type="button" class="b d" id="gdel">Excluir gasto</button>' : ""),
       function () {
         if (lendo) return erro(f, "Espere a leitura da nota terminar.");
@@ -210,8 +221,9 @@
         if (!d) return erro(f, "Escreva o motivo do gasto.", $("gd"));
         if (!p) return erro(f, "Escolha quem pagou.", $("gp"));
         if (!t) return erro(f, "Escolha a data.", $("gt"));
-        var fund = usa === "caixa" ? N.cobre(v, a, id) : 0, ids = v.people.filter(function (p) { return sel[p.id]; }).map(function (p) { return p.id; });
-        if (fund < a) {
+        var prop = proprios(); if (prop < 0 || prop > a) return erro(f, "Os itens marcados para uma pessoa somam mais que o valor do gasto. Confira o valor.", $("ga"));
+        var fund = usa === "caixa" ? N.cobre(v, a - prop, id) : 0, ids = v.people.filter(function (p) { return sel[p.id]; }).map(function (p) { return p.id; });
+        if (fund < a - prop) {
           if (modo === "beb" && !v.people.some(function (p) { return p.drinks && !p.kid; })) return erro(f, "Ninguém está marcado como quem bebe. Ajuste em Grupo.");
           if (modo === "esc" && !ids.length) return erro(f, "Escolha pelo menos uma pessoa para dividir.");
         }
@@ -220,7 +232,7 @@
         var o = { amount: a, desc: d, payer: p, date: t, cat: c, fund: fund, parts: modo === "todos" || !ids.length && modo === "esc" ? null : modo === "beb" ? "beb" : ids, items: N.limpaItens(itens), key: chave };
         ui.pagou = p; folha.close();
         muda(function (v) { if (e) Object.assign(acha(v.expenses, id), o); else v.expenses.push(Object.assign({ id: N.uid(), created: Date.now() }, o)); },
-          (e ? "Gasto salvo. " : "") + (fund === a ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - fund) + " viraram gasto pessoal de " + nome(v, p) : R(a) + ", gasto pessoal de " + nome(v, p)));
+          (e ? "Gasto salvo. " : "") + (fund === a - prop && fund ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - prop - fund) + " viraram gasto pessoal de " + nome(v, p) : R(a) + ", gasto pessoal de " + nome(v, p)));
       });
 
     function radios(alvo, a, on, fn) {
@@ -228,10 +240,11 @@
       [].forEach.call($(alvo).children, function (b) { b.onclick = function () { fn(b.dataset.k); [].some.call($(alvo).children, function (x) { if (x.dataset.k === b.dataset.k) { x.focus(); return true; } }); }; });
     }
     function origem() {
-      var a = N.centavos($("ga").value) || 0, livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
-      $("gx").textContent = usa === "bolso" ? "O caixa não muda. O valor entra na divisão." : !livre ? "O caixa está zerado. Vira gasto pessoal de " + p + " e entra na divisão." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? "Depois deste gasto, o caixa fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " viram gasto pessoal de " + p + " e entram na divisão.";
-      $("gdv").hidden = a > 0 && fund === a;
+      var tudo = N.centavos($("ga").value) || 0, prop = proprios(), a = Math.max(0, tudo - prop), livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
+      $("gx").textContent = (!a && prop ? "O caixa não muda." : usa === "bolso" ? "O caixa não muda. " + (a ? R(a) : "O valor") + " entra na divisão." : !livre ? "O caixa está zerado. Vira gasto pessoal de " + p + " e entra na divisão." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? R(a) + " saem do caixa, que fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " viram gasto pessoal de " + p + " e entram na divisão.") + (prop ? " " + R(prop) + " ficam só na conta de quem pegou os itens." : "");
+      $("gdv").hidden = tudo > 0 && fund === a;
     }
+    function proprios() { return its.reduce(function (s, i) { return s + (i.who && i.total || 0); }, 0); }
     function pinta() {
       radios("gc", CATS, c, function (k) { c = k; if (!mexeu) modo = k === "beb" ? "beb" : "todos"; if (!mexeuUsa) usa = k === "merc" || k === "beb" ? "caixa" : "bolso"; pinta(); });
       radios("gorigem", [["caixa", "Dinheiro do caixa"], ["bolso", "Gasto pessoal"]], usa, function (k) { usa = k; mexeuUsa = true; pinta(); });
@@ -245,16 +258,29 @@
       $("gs").textContent = !its.length ? "Opcional. Eles entram na aba Itens e no relatório." : "Soma dos itens: " + R(s) + (d && a ? ". " + (d > 0 ? "Faltam " + R(d) : "Passaram " + R(-d)) + " em relação ao valor. Confira os itens." : a ? ". Bate com o valor." : ".");
       $("gs").className = its.length && a && d ? "neg" : "";
     }
+    var gente = v.people.map(function (p) { return [p.id, "Só de " + p.name]; });
     function pintaItens() {
-      $("gi").innerHTML = its.map(function (i, k) { return '<div class="ni"><input class="campo" id="in' + k + '" data-n="' + k + '" maxlength="80" aria-label="Item ' + (k + 1) + '" value="' + esc(i.name) + '"><input class="campo n" id="iv' + k + '" data-t="' + k + '" inputmode="decimal" aria-label="Valor do item ' + (k + 1) + '" value="' + (isNaN(i.total) ? "" : campoR(i.total)) + '"><button type="button" class="x" data-x="' + k + '" aria-label="Tirar item ' + (k + 1) + '">×</button>' + (i.qty !== 1 || i.unit !== "un" ? "<small>" + num(i.qty) + " " + esc(i.unit) + "</small>" : "") + "</div>"; }).join("");
+      $("gaj").hidden = !its.length;
+      $("gi").innerHTML = its.map(function (i, k) { return '<div class="ni' + (i.who ? " de" : "") + '"><input class="campo" id="in' + k + '" data-n="' + k + '" maxlength="80" aria-label="Item ' + (k + 1) + '" value="' + esc(i.name) + '"><input class="campo n" id="iv' + k + '" data-t="' + k + '" inputmode="decimal" aria-label="Valor do item ' + (k + 1) + '" value="' + (isNaN(i.total) ? "" : campoR(i.total)) + '"><button type="button" class="x" data-x="' + k + '" aria-label="Tirar item ' + (k + 1) + '">×</button><label class="quem">Para quem<select id="iw' + k + '" data-w="' + k + '">' + opts([["", "Do grupo"]].concat(gente), i.who || "") + "</select></label>" + (i.qty !== 1 || i.unit !== "un" ? "<small>" + num(i.qty) + " " + esc(i.unit) + "</small>" : "") + "</div>"; }).join("");
       pega($("gi"), "[data-n]", function (x) { x.oninput = function () { its[+x.dataset.n].name = x.value; }; });
-      pega($("gi"), "[data-t]", function (x) { x.oninput = function () { its[+x.dataset.t].total = N.centavos(x.value) * (/^\s*-/.test(x.value) ? -1 : 1); somaItens(); }; });
-      pega($("gi"), "[data-x]", function (x) { x.onclick = function () { its.splice(+x.dataset.x, 1); pintaItens(); }; });
-      somaItens();
+      pega($("gi"), "[data-t]", function (x) { x.oninput = function () { its[+x.dataset.t].total = N.centavos(x.value) * (/^\s*-/.test(x.value) ? -1 : 1); somaItens(); origem(); }; });
+      pega($("gi"), "[data-w]", function (x) { x.onchange = function () { its[+x.dataset.w].who = x.value; x.closest(".ni").classList.toggle("de", !!x.value); origem(); }; });
+      pega($("gi"), "[data-x]", function (x) { x.onclick = function () { tira(+x.dataset.x); }; });
+      somaItens(); origem();
+    }
+    /* Tira o item da nota; se a soma batia com o valor, o valor acompanha. */
+    function tira(k) {
+      var a = N.centavos($("ga").value) || 0, bate = a === its.reduce(function (s, i) { return s + (i.total || 0); }, 0), i = its.splice(k, 1)[0], antes = $("ga").value;
+      if (bate && i.total && a > i.total) $("ga").value = campoR(a - i.total);
+      pintaItens(); if (!i.name && !i.total) return;
+      $("gs").insertAdjacentHTML("afterend", '<p class="tirado" role="status"><span>' + esc(i.name) + ' saiu da nota.</span><button type="button">Desfazer</button></p>');
+      var av = [].slice.call(f.querySelectorAll(".tirado")); av.slice(0, -1).forEach(function (x) { x.remove(); });
+      av[av.length - 1].querySelector("button").onclick = function () { its.splice(k, 0, i); $("ga").value = antes; this.parentNode.remove(); pintaItens(); };
     }
     /* Junta o resultado de uma leitura ao que já está no formulário. */
     function recebe(r) {
       folha.dataset.firme = "1";
+      r.items.forEach(function (i) { var p = i.dono && v.people.filter(function (p) { return N.igual(p.name, i.dono); })[0]; if (p) i.who = p.id; else if (i.dono) semDono[i.dono] = 1; delete i.dono; });
       its = NOTA.junta(its, r.items);
       var s = its.reduce(function (a, i) { return a + (i.total || 0); }, 0);
       if (r.total > 0) $("ga").value = campoR(r.total); else if (!$("ga").value.trim() && s > 0) $("ga").value = campoR(s);
@@ -263,8 +289,10 @@
       if (r.date) $("gt").value = r.date;
       pintaItens(); origem();
     }
+    var semDono = {};
     function estado(t, qr) {
-      $("nst").textContent = t;
+      var sd = Object.keys(semDono); semDono = {};
+      $("nst").textContent = t + (sd.length ? " Não achei " + lista(sd) + " no grupo. Escolha a pessoa no item, em Para quem." : "");
       if (chave && v.expenses.some(function (x) { return x.key === chave && x.id !== id; })) { var b = document.createElement("b"); b.className = "neg"; b.textContent = " Atenção: esta nota já foi lançada."; $("nst").appendChild(b); }
       if (qr) {
         $("nst").insertAdjacentHTML("beforeend", '<ol class="passos"><li><a class="b p w" target="_blank" rel="noopener" href="' + esc(qr.url) + '">Abrir nota oficial</a><small>Na página, segure o dedo no texto, toque em Selecionar tudo e em Copiar.</small></li><li><button type="button" class="b w" id="nvolta">Já copiei, colocar os itens</button></li></ol>');
@@ -290,12 +318,18 @@
       md.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (s) {
         if (!vivo()) return s.getTracks().forEach(function (t) { t.stop(); });
         fluxo = s; $("nqr").disabled = false; $("nst").textContent = ""; $("nqr").hidden = true; $("cam").hidden = false; var vd = $("vid"); vd.srcObject = s; vd.play().catch(function () {});
+        var vez = 0, nat = null; try { if (window.BarcodeDetector) nat = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
         (function olha() {
-          if (!vivo()) return paraCam(); if (!fluxo) return;
-          var q = null; try { q = NOTA.qrNoVideo(vd, c); } catch (e) {}
-          if (q && q.url) { paraCam(); return achou(q); }
-          if (q) $("nst").textContent = "Este QR Code não é de nota fiscal. Procure o que fica no fim do cupom.";
-          pausa = setTimeout(olha, 150);
+          if (!vivo()) return paraCam(); if (fluxo !== s) return;
+          /* O leitor do próprio celular, quando existe, e o nosso, que aguenta código riscado. */
+          var a = nat ? nat.detect(vd).then(function (r) { return r[0] ? NOTA.lerQR(r[0].rawValue) : null; }).catch(function () { nat = null; return null; }) : Promise.resolve(null);
+          a.then(function (q) { return q || NOTA.qrNoVideo(vd, c, vez++); }).then(function (q) {
+            if (!vivo()) return paraCam(); if (fluxo !== s) return;
+            if (q && q.url) { paraCam(); return achou(q); }
+            if (q) $("nst").textContent = "Este QR Code não é de nota fiscal. Procure o que fica no fim do cupom.";
+            else if (vez === 30) $("nst").textContent = "Ainda não li. Chegue mais perto até o código quase encher o quadro, ou feche e use Tirar foto.";
+            pausa = setTimeout(olha, 40);
+          }, function () { if (vivo()) { paraCam(); estado("O leitor de QR Code não carregou. Abra o app com internet uma vez, ou use Tirar foto."); } });
         })();
       }, function () { if (!vivo()) return; $("nqr").disabled = false; estado("Não consegui abrir a câmera. Libere a câmera para este app, ou toque em Tirar foto e fotografe só o QR Code."); });
     }
@@ -344,35 +378,64 @@
 
   /* ---------- Detalhe da compra e conta de cada pessoa ---------- */
   function verGasto(id) {
-    var v = V(), e = acha(v.expenses, id), o = e.amount - e.fund, d = N.dividir(v, e), n = Object.keys(d).filter(function (k) { return d[k]; }), par = n.length ? Math.max.apply(null, n.map(function (k) { return d[k]; })) : 0;
-    abre(e.desc, '<p class="total n">' + R(e.amount) + '</p><p class="s">' + esc(nome(v, e.payer)) + " pagou, " + quando(e.date).toLowerCase() + ", " + cat(e.cat).toLowerCase() + '</p><div class="nota">' + (e.fund ? '<p class="lin"><span class="selo fundo">Caixa</span><b class="n">' + R(e.fund) + "</b></p>" : "") + (o ? '<p class="lin"><span class="selo pessoal">Pessoal</span><b class="n">' + R(o) + '</b></p><p class="s">' + (n.length === 1 ? "Fica só para " + esc(nome(v, n[0])) + "." : "Dividido entre " + n.length + " pessoas, até " + R(par) + " para cada.") + "</p>" : '<p class="s">Saiu tudo do caixa. Não precisa dividir.</p>') + "</div>" +
+    var v = V(), e = acha(v.expenses, id), p = N.partes(e), d = N.dividir(v, Object.assign({}, e, { amount: e.amount - p.proprio, items: [] })), n = Object.keys(d).filter(function (k) { return d[k]; }), par = n.length ? Math.max.apply(null, n.map(function (k) { return d[k]; })) : 0;
+    function l(cls, r, val) { return '<p class="lin"><span class="selo ' + cls + '">' + esc(r) + '</span><b class="n">' + R(val) + "</b></p>"; }
+    abre(e.desc, '<p class="total n">' + R(e.amount) + '</p><p class="s">' + esc(nome(v, e.payer)) + " pagou, " + quando(e.date).toLowerCase() + ", " + cat(e.cat).toLowerCase() + '</p><div class="nota">' + (p.fundo ? l("fundo", "Caixa", p.fundo) : "") + (p.resto ? l("pessoal", "Pessoal", p.resto) + '<p class="s">' + (n.length === 1 ? "Fica só para " + esc(nome(v, n[0])) + "." : "Dividido entre " + n.length + " pessoas, até " + R(par) + " para cada.") + "</p>" : "") + Object.keys(p.donos).map(function (k) { return l("pessoal", "Só de " + nome(v, k), p.donos[k]); }).join("") + (p.fundo === e.amount ? '<p class="s">Saiu tudo do caixa. Não precisa dividir.</p>' : "") + "</div>" +
       (e.items.length ? '<h2 style="margin-top:26px">' + pl(e.items.length, "item comprado", "itens comprados") + "</h2>" + listaItens(e.items) : '<p class="s" style="margin-top:18px">Esta compra não tem lista de itens.</p>') + '<div class="linha fixa"><button type="button" class="b w" data-act="gasto" data-id="' + esc(id) + '">Editar gasto</button></div>');
   }
   function perfil(id) {
     var v = V(), x = N.extrato(v, id), s = x.s, n = s.net, par = v.people.filter(function (p) { return N.unidade(v, p.id) === s.key; });
     function lin(r, val, cls) { return '<p class="lin"><span>' + r + '</span><b class="n ' + (cls || "") + '">' + val + "</b></p>"; }
-    abre(s.name, (par.length > 1 ? '<p class="s">Conta junta de ' + esc(par.map(function (p) { return p.name; }).join(", ")) + "</p>" : "") +
+    abre(s.name, (par.length > 1 ? '<p class="s">Conta da família: ' + esc(lista(par.map(function (p) { return p.name; }))) + "</p>" : "") +
       '<div class="resultado ' + (n < 0 ? "pessoal" : "fundo") + '"><span>' + (n < 0 ? "Precisa pagar" : n > 0 ? "Tem a receber" : "Está em dia") + '</span><b class="n">' + R(Math.abs(n)) + "</b></div>" +
       (x.paga.length ? '<h2 class="h">Para quem pagar</h2><div class="recebe">' + pagtos(v, x.paga.map(function (t) { return [t, t.i]; }), "to") + "</div>" : "") +
       (x.recebe.length ? '<h2 class="h">De quem vai receber</h2><div class="recebe">' + pagtos(v, x.recebe.map(function (t) { return [t, t.i]; }), "from") + "</div>" : "") +
+      (par.length > 1 ? '<h2 class="h">Parte de cada um da família</h2><div class="nota">' + x.membros.map(function (m) { return lin(esc(m.name), R(m.parte)); }).join("") + "<hr>" + lin("<b>Soma da família</b>", R(s.share)) + "</div>" : "") +
       '<h2 class="h">Como chegamos nesse valor</h2><div class="nota">' + lin("Parte dos gastos divididos", R(s.share), "neg") + lin("Já pagou do próprio bolso", R(s.paid), "pos") + (s.sent ? lin("Já pagou para outras pessoas", R(s.sent), "pos") : "") + (s.got ? lin("Já recebeu", R(s.got), "neg") : "") + '<hr>' + lin("<b>" + (n < 0 ? "Falta pagar" : n > 0 ? "Falta receber" : "Resultado") + "</b>", R(Math.abs(n))) + "</div>" +
-      (x.gastos.length ? '<h2 class="h">Gastos que entram na conta</h2><ul>' + x.gastos.map(function (g) { return '<li class="it"><button type="button" class="ed" data-act="ver" data-id="' + esc(g.e.id) + '"><span><b>' + esc(g.e.desc) + "</b><small>" + R(g.e.amount - g.e.fund) + " entre " + pl(g.n, "pessoa", "pessoas") + ", " + esc(nome(v, g.e.payer)) + ' pagou</small></span><span class="v"><span class="n">' + R(g.parte) + "</span><small>parte</small></span></button></li>"; }).join("") + "</ul>" : "") +
+      (x.gastos.length ? '<h2 class="h">Gastos que entram na conta</h2><ul>' + x.gastos.map(function (g) { return '<li class="it"><button type="button" class="ed" data-act="ver" data-id="' + esc(g.e.id) + '"><span><b>' + esc(g.e.desc) + "</b><small>" + (function (p) { return [p.resto ? R(p.resto) + " para dividir" : "", p.proprio ? R(p.proprio) + " em itens de uma pessoa" : ""].filter(Boolean).join(" e "); })(N.partes(g.e)) + ", " + esc(nome(v, g.e.payer)) + ' pagou</small></span><span class="v"><span class="n">' + R(g.parte) + "</span><small>parte</small></span></button></li>"; }).join("") + "</ul>" : "") +
       (x.fundo ? '<p class="s" style="margin-top:18px">Também fez ' + R(x.fundo) + " em compras com o dinheiro do caixa. Isso não entra na divisão.</p>" : "") +
-      '<div class="linha"><button type="button" class="b p w" data-act="mandaPerfil" data-id="' + esc(id) + '">Enviar esta conta</button><button type="button" class="b w" data-act="pessoa" data-id="' + esc(s.rep) + '">Editar família e Pix</button></div>');
+      '<div class="linha"><button type="button" class="b p w" data-act="mandaPerfil" data-id="' + esc(id) + '">Enviar esta conta</button><button type="button" class="b w" data-act="pessoa" data-id="' + esc(s.rep) + '">Editar Pix e opções</button></div>');
     folha.dataset.perfil = id;
   }
   function editaPessoa(id) {
-    var v = V(), p = acha(v.people, id), gs = {}; v.people.forEach(function (x) { if (x.group) gs[x.group] = 1; });
-    var f = abre(p.name, '<label class="f">Família ou casal<input class="campo" id="pg" list="fams" maxlength="40" placeholder="Família da Ana" value="' + esc(p.group) + '"><small>Quem tiver o mesmo nome aqui acerta as contas junto.</small></label><datalist id="fams">' + Object.keys(gs).map(function (g) { return '<option value="' + esc(g) + '">'; }).join("") + "</datalist>" +
+    var v = V(), p = acha(v.people, id);
+    var f = abre(p.name, (p.group ? '<p class="s">Família: ' + esc(lista(v.people.filter(function (x) { return mesma(x.group, p.group); }).map(function (x) { return x.name; }))) + '</p>' : '') +
       '<label class="f">Chave Pix<input class="campo" id="px" maxlength="100" autocapitalize="off" value="' + esc(p.pix) + '"></label><div class="f">Marque o que vale<div class="chips"><button type="button" class="chip" id="pk" aria-pressed="' + p.kid + '">É criança</button><button type="button" class="chip" id="pb" aria-pressed="' + p.drinks + '">Bebe álcool</button></div></div>' + bot("Salvar pessoa", '<button type="button" class="b d" id="pdel">Remover do grupo</button>'),
-      function () { var o = { group: $("pg").value.trim(), pix: $("px").value.trim(), kid: $("pk").getAttribute("aria-pressed") === "true" }; o.drinks = !o.kid && $("pb").getAttribute("aria-pressed") === "true"; folha.close(); muda(function (v) { Object.assign(acha(v.people, id), o); }); });
+      function () { var o = { pix: $("px").value.trim(), kid: $("pk").getAttribute("aria-pressed") === "true" }; o.drinks = !o.kid && $("pb").getAttribute("aria-pressed") === "true"; folha.close(); muda(function (v) { Object.assign(acha(v.people, id), o); }); });
     [$("pk"), $("pb")].forEach(function (b) { b.onclick = function () { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); }; });
     $("pdel").onclick = function () {
       if (v.people.length < 2) return erro(f, "O grupo precisa de pelo menos uma pessoa.");
       if (v.expenses.some(function (e) { return e.payer === id; }) || v.moves.some(function (m) { return m.from === id || m.to === id; })) return erro(f, "Esta pessoa já pagou ou recebeu algo. Troque quem pagou nesses lançamentos antes de remover.");
+      if (v.expenses.some(function (e) { return e.items.some(function (i) { return i.who === id; }); })) return erro(f, "Há itens só desta pessoa. Mude esses itens antes de remover.");
       if (v.expenses.some(function (e) { return Array.isArray(e.parts) && e.parts.length === 1 && e.parts[0] === id; })) return erro(f, "Há um gasto só desta pessoa. Edite esse gasto antes de remover.");
       folha.close(); muda(function (v) { v.people = v.people.filter(function (x) { return x.id !== id; }); v.expenses.forEach(function (e) { if (Array.isArray(e.parts)) e.parts = e.parts.filter(function (x) { return x !== id; }); }); }, p.name + " saiu do grupo");
     };
+  }
+  function editaFamilia(g) {
+    var v = V(), eu = v.people.filter(function (p) { return g && mesma(p.group, g); }), ch = eu.filter(function (p) { return p.pays; })[0] || eu.filter(function (p) { return !p.kid; })[0], sel = {}; eu.forEach(function (p) { sel[p.id] = 1; });
+    var f = abre(g ? "Editar família" : "Nova família", '<label class="f">Quem paga pela família<select class="campo" id="fp"><option value="">Escolha</option>' + opts(v.people.filter(function (p) { return !p.kid; }).map(function (p) { return [p.id, p.name]; }), ch ? ch.id : "") + '</select></label><div class="f">Quem está na família<div class="chips" id="fm"></div></div>' + bot("Salvar família", g ? '<button type="button" class="b d" id="fdel">Desfazer família</button>' : ""), function () {
+      var c = $("fp").value; if (!c) return erro(f, "Escolha quem paga pela família.", $("fp"));
+      sel[c] = 1; if (Object.keys(sel).filter(function (k) { return sel[k]; }).length < 2) return erro(f, "Escolha pelo menos mais uma pessoa.");
+      folha.close(); muda(function (v) {
+        solta(v, g); var n = "Família " + nome(v, c), k = 2; while (v.people.some(function (p) { return !sel[p.id] && mesma(p.group, n); })) n = "Família " + nome(v, c) + " " + k++;
+        v.people.forEach(function (p) { if (sel[p.id]) { p.group = n; p.pays = p.id === c; } }); arruma(v);
+      }, "Família salva");
+    });
+    function chips() { $("fm").innerHTML = v.people.filter(function (p) { return p.id !== $("fp").value; }).map(function (p) { var o = p.group && !(g && mesma(p.group, g)) ? chefe(v, p) || p.group : ""; return '<button type="button" class="chip" aria-pressed="' + !!sel[p.id] + '" data-p="' + esc(p.id) + '">' + esc(p.name) + (o ? " (com " + esc(o) + ")" : "") + "</button>"; }).join(""); pega($("fm"), "[data-p]", function (b) { b.onclick = function () { sel[b.dataset.p] = !sel[b.dataset.p]; b.setAttribute("aria-pressed", sel[b.dataset.p]); }; }); }
+    chips(); $("fp").onchange = chips;
+    if (g) $("fdel").onclick = function () { folha.close(); muda(function (v) { solta(v, g); }, "Família desfeita"); };
+  }
+  function solta(v, g) { if (g) v.people.forEach(function (p) { if (mesma(p.group, g)) { p.group = ""; p.pays = false; } }); }
+  /* Família que ficou com uma pessoa só, ou sem pagador. */
+  function arruma(v) { familias(v).forEach(function (f) { if (f.length < 2) { f[0].group = ""; f[0].pays = false; } else if (!f[0].pays) { var a = f.filter(function (p) { return !p.kid; })[0]; if (a) a.pays = true; } }); }
+  function listaFamilias() {
+    var f = abre("Montar famílias por lista", '<p class="s" style="margin-top:10px">Uma família por linha. O primeiro nome é quem paga. Quem está sozinho vai numa linha só dele.</p><label class="f">Lista<textarea id="fl" rows="7" placeholder="Ana: Beto, Carla e Duda&#10;Edu: Fernanda&#10;Gil"></textarea></label><p class="s">Quem já está no grupo é achado pelo nome. Nome novo ocupa um "Adulto" que ainda não tem gastos.</p>' + bot("Montar famílias"), function () {
+      var l = N.lerFamilias($("fl").value), n = l.reduce(function (a, x) { return a.concat(x); }, []); if (!n.length) return erro(f, "Escreva os nomes.", $("fl"));
+      var rep = n.filter(function (x, i) { return n.slice(0, i).some(function (y) { return N.igual(x, y); }); }); if (rep.length) return erro(f, "O nome " + rep[0] + " aparece duas vezes.", $("fl"));
+      var sobra = []; folha.close(); muda(function (v) { sobra = N.montaFamilias(v, l).map(function (p) { return p.id; }); arruma(v); }, "Famílias montadas");
+      if (sobra.length) confirma("Tirar quem sobrou?", (sobra.length === 1 ? "Ficou 1 adulto sem nome" : "Ficaram " + sobra.length + " adultos sem nome") + " no grupo: " + lista(sobra.map(function (i) { return nome(V(), i); })) + ". Se eles não existem, tire, porque também entram na divisão.", "Tirar do grupo", function () { muda(function (v) { v.people = v.people.filter(function (p) { return sobra.indexOf(p.id) < 0; }); v.expenses.forEach(function (e) { if (Array.isArray(e.parts)) e.parts = e.parts.filter(function (x) { return sobra.indexOf(x) < 0; }); }); }, "Grupo atualizado"); });
+    });
+    $("fl").focus();
   }
   function confirma(t, txt, bt, fn) { abre(t, '<p style="margin-top:12px">' + esc(txt) + "</p>" + bot(bt, '<button type="button" class="b w" data-act="fechaFolha">Cancelar</button>'), function () { folha.close(); fn(); }); }
 
@@ -413,13 +476,13 @@
   var ACT = {
     aba: function (id) { ui.aba = id; avisa(""); render(); scrollTo(0, 0); },
     fechaFolha: function () { folha.close(); },
-    nota: function () { editaGasto("", true); }, dep: editaDeposito, ver: verGasto, perfil: perfil,
+    nota: function () { editaGasto("", true); }, dep: editaDeposito, ver: verGasto, perfil: perfil, familia: editaFamilia, listaFamilias: listaFamilias,
     gasto: function (id) { editaGasto(id); },
     orig: function (k) { var ja = ui.aba === "gastos"; ui.orig = ja && ui.orig === k ? "" : k; ui.gcat = ""; ui.aba = "gastos"; render(); if (!ja) scrollTo(0, 0); },
     pdf: function () { pdf(); }, pdfDivisao: function () { pdf("divisao"); },
     mandaPerfil: function (id) {
       var v = V(), x = N.extrato(v, id), s = x.s;
-      envia("*" + s.name + ", viagem " + v.name + "*\n" + (s.net < 0 ? "Precisa pagar: " : s.net > 0 ? "Tem a receber: " : "Está em dia: ") + R(Math.abs(s.net)) + "\n\nParte dos gastos divididos: " + R(s.share) + "\nJá pagou do próprio bolso: " + R(s.paid) + (s.sent ? "\nJá pagou para outras pessoas: " + R(s.sent) : "") + (s.got ? "\nJá recebeu: " + R(s.got) : "") + (x.paga.length || x.recebe.length ? "\n" : "") +
+      envia("*" + s.name + ", viagem " + v.name + "*\n" + (s.net < 0 ? "Precisa pagar: " : s.net > 0 ? "Tem a receber: " : "Está em dia: ") + R(Math.abs(s.net)) + (x.membros.length > 1 ? "\n\nParte de cada um da família:" + x.membros.map(function (m) { return "\n- " + m.name + ": " + R(m.parte); }).join("") : "") + "\n\nParte dos gastos divididos: " + R(s.share) + "\nJá pagou do próprio bolso: " + R(s.paid) + (s.sent ? "\nJá pagou para outras pessoas: " + R(s.sent) : "") + (s.got ? "\nJá recebeu: " + R(s.got) : "") + (x.paga.length || x.recebe.length ? "\n" : "") +
         x.paga.map(function (t) { var p = pixDe(v, t.to.key); return "\n- Pagar " + R(t.amount) + " para " + t.to.name + (p ? " (Pix: " + p.pix + ")" : ""); }).join("") + x.recebe.map(function (t) { return "\n- Receber " + R(t.amount) + " de " + t.from.name; }).join(""));
     },
     gcat: function (id) { ui.gcat = id; render(); },
@@ -450,7 +513,7 @@
     },
     csv: function () {
       var v = V(), l = [["Data", "Descrição", "Tipo", "Quem pagou", "Dividido entre", "Do caixa", "Do bolso", "Valor", "Itens"]];
-      v.expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) { l.push([e.date, e.desc, cat(e.cat), nome(v, e.payer), N.quemDivide(v, e).map(function (p) { return p.name; }).join(", "), campoR(e.fund), campoR(e.amount - e.fund), campoR(e.amount), e.items.map(function (i) { return i.name + ": " + campoR(i.total); }).join(" | ")]); });
+      v.expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) { l.push([e.date, e.desc, cat(e.cat), nome(v, e.payer), N.quemDivide(v, e).map(function (p) { return p.name; }).join(", "), campoR(e.fund), campoR(e.amount - e.fund), campoR(e.amount), e.items.map(function (i) { return i.name + ": " + campoR(i.total) + (i.who ? " (só de " + nome(v, i.who) + ")" : ""); }).join(" | ")]); });
       arquivo("gastos-" + v.start + ".csv", "\ufeff" + l.map(function (r) { return r.map(function (c) { c = String(c); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n"), "text/csv");
     },
     instala: function () { if (instalar) { instalar.prompt(); instalar = null; render(); } }
@@ -473,7 +536,7 @@
   });
   $("tela").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.dataset.nome) { e.preventDefault(); var n = $("nome" + (+e.target.id.slice(4) + 1)); if (n) { n.focus(); n.select(); } else e.target.blur(); } });
   addEventListener("storage", function (e) { if (e.key === KEY && e.newValue) { S = carrega(); if (!folha.open) render(); } });
-  folha.addEventListener("close", function () { folha.innerHTML = ""; });
+  folha.addEventListener("close", function () { if (!folha.open) folha.innerHTML = ""; });
 
   /* ---------- Sem internet ---------- */
   var offline = "Para usar sem internet, abra o app pelo endereço dele no navegador uma vez, com conexão.", instalar = null;

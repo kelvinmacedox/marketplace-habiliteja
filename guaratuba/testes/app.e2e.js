@@ -1,7 +1,7 @@
 /* node testes/app.e2e.js [pasta-das-fotos]  (precisa do Playwright) */
 const { chromium, devices } = require("playwright"), http = require("http"), fs = require("fs"), os = require("os"), path = require("path"), ok = require("assert/strict");
 const RAIZ = path.join(__dirname, ".."), FOTOS = process.argv[2], TMP = fs.mkdtempSync(path.join(os.tmpdir(), "nota-"));
-const TIPO = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".gz": "application/gzip" };
+const TIPO = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".gz": "application/gzip", ".wasm": "application/wasm" };
 const CUPOM = `SUPERMERCADO BOA PRAIA LTDA
 CNPJ: 12.345.678/0001-90
 Codigo Descricao Qtde UN Vl Unit Vl Total
@@ -57,6 +57,15 @@ Cartao de Credito                  450,53`;
   await aba("itens"); await p.fill("#iq", "picanha"); ok.equal(await p.locator("#res li:visible").count(), 1); await p.fill("#iq", ""); ok.equal(await p.locator("#res li:visible").count(), 0); await p.click("summary"); ok.equal(await p.locator("#res li:visible").count(), 4); await foto("7-itens");
   // texto da nota oficial
   await act("nota"); await p.click("#ncola"); await p.fill("#ntx", "PAO DE ALHO (Código: 1 )\nQtde.:2 UN: UN Vl. Unit.: 16 Vl. Total\n32,00\nValor a pagar R$:\n32,00"); await p.click("#nok"); ok.equal(await p.inputValue("#ga"), "32,00"); await p.click(".x");
+
+  // item só de uma pessoa, item tirado e famílias
+  await act("gasto", ""); await p.click("#ncola"); await p.fill("#ntx", "Frango 1 Un 50,00 50,00\nGelo 1 Un 13,99 13,99 @beto\nVela 1 Un 6,01 6,01\nVALOR TOTAL R$ 70,00"); await p.click("#nok"); ok.match(await p.textContent("#gx"), /13,99 ficam só na conta/);
+  await p.click("[data-x='2']"); ok.equal(await p.inputValue("#ga"), "63,99"); await p.click(".tirado button"); ok.equal(await p.inputValue("#ga"), "70,00"); await p.click("[data-x='2']"); await foto("7b-dono"); await p.selectOption("#gp", { label: "Ana" }); await salva();
+  v = await S(); let ult = v.expenses.at(-1); ok.equal(ult.amount, 6399); ok.equal(ult.items[1].who, v.people[1].id); await aba("gastos"); ok.match(await p.textContent("#res"), /Só de Beto R\$\s13,99/); await p.locator("[data-act=ver]", { hasText: "63,99" }).click(); await foto("7c-ver"); await act("fechaFolha");
+  await aba("grupo"); await act("listaFamilias"); await p.fill("#fl", "Beto: Lia, Guto e Manu\nGio: Nany\nAna"); await salva(); await foto("7d-sobra"); ok.match(await p.textContent("dialog"), /Tirar quem sobrou/); await act("fechaFolha"); await foto("7e-grupo");
+  await p.locator("[data-act=familia]", { hasText: "Gio" }).click(); await p.click("#fdel"); ok.equal((await S()).people.filter(x => x.group).length, 4); await p.getByRole("button", { name: "Desfazer", exact: true }).click(); ok.equal((await S()).people.filter(x => x.group).length, 6);
+  await aba("acerto"); await p.locator(".perfis [data-act=perfil]", { hasText: "Beto" }).click(); await foto("7f-familia"); ok.match(await p.textContent("dialog"), /Lia.*Soma da família/s); await act("fechaFolha"); await foto("7g-divisao");
+  await p.evaluate(() => { const k = "viagemGuaratuba.v2", s = JSON.parse(localStorage[k]), t = s.trips[0]; t.expenses.pop(); t.people.forEach((x, i) => { x.group = ""; x.pays = false; if (i > 1 && i < 13) x.name = "Adulto " + (i + 1); }); localStorage[k] = JSON.stringify(s); }); await p.reload();
 
   // relatório
   await aba("caixa"); await p.evaluate(() => Object.defineProperty(navigator, "canShare", { value: undefined })); const [d] = await Promise.all([p.waitForEvent("download"), act("pdf")]); ok.match(d.suggestedFilename(), /^Relatório de gastos viagem Guaratuba \d\d-\d\d-\d{4} \d\dh\d\d\.pdf$/); const pdf = path.join(FOTOS || TMP, "relatorio.pdf"); await d.saveAs(pdf); ok.equal(fs.readFileSync(pdf).subarray(0, 5).toString(), "%PDF-");

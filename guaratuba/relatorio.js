@@ -78,15 +78,16 @@
     function gastos() {
       if (!tot) { titulo("Nenhum gasto registrado"); return; }
       nova(); y -= 8;
-      var cx = ex.filter(function (e) { return e.fund; }), ps = ex.filter(function (e) { return e.amount > e.fund; });
+      var cx = ex.filter(function (e) { return e.fund; }), ps = [];
+      ex.forEach(function (e) { var p = N.partes(e); if (p.resto) ps.push([e, p.resto, entre(e), ""]); Object.keys(p.donos).forEach(function (id) { ps.push([e, p.donos[id], "só para " + nome(id), "Itens de " + nome(id) + ": "]); }); });
       titulo("Gastos do caixa", "Pagos com o dinheiro que o grupo juntou. Não entram na divisão.", CX, 44);
       if (cx.length) { cx.forEach(function (e) { linha(e.desc, data(e.date) + ", " + nome(e.payer) + " pagou" + (e.fund < e.amount ? ". Parte de uma compra de " + R(e.amount) : ""), R(e.fund), CX, e.id, e.items.length); }); total("Total do caixa", R(c.sai), CX); }
       else { f(10.5, TINTA); d.text("Nenhum gasto saiu do caixa.", M, y + 5); y += 8; }
-      titulo("Gastos pessoais", "Pagos do bolso de alguém. Estes são divididos entre o grupo.", PS, 44);
-      if (ps.length) { ps.forEach(function (e) { linha(e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + entre(e) + (e.fund ? ". Parte de uma compra de " + R(e.amount) : ""), R(e.amount - e.fund), PS, e.id, e.items.length); }); total("Total para dividir", R(pess), PS); }
+      titulo("Gastos pessoais", "Pagos do bolso de alguém. São divididos entre o grupo, ou ficam na conta de quem pegou o item.", PS, 44);
+      if (ps.length) { ps.forEach(function (g) { var e = g[0]; linha(g[3] + e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + g[2] + (g[1] < e.amount ? ". Parte de " + R(e.amount) : ""), R(g[1]), PS, e.id, e.items.length); }); total("Total de gastos pessoais", R(pess), PS); }
       else { f(10.5, TINTA); d.text("Nenhum até agora.", M, y + 5); y += 8; }
     }
-    function entre(e) { var r = N.dividir(v, e), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n; }
+    function entre(e) { var r = N.dividir(v, Object.assign({}, e, { amount: e.amount - N.partes(e).proprio, items: [] })), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n; }
     function divisao() {
       if (!so) nova(), y -= 8;
       var ps = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), ts = N.acerto(v);
@@ -95,8 +96,8 @@
       function cab() { f(9, CINZA); d.text("Pessoa", X[0], y + 4); dir("Parte", X[1], y + 4); dir("Já pagou", X[2], y + 4); dir("Resultado", X[3], y + 4); y += 6; d.setDrawColor(TINTA[0], TINTA[1], TINTA[2]).setLineWidth(.4).line(M, y, W - M, y); }
       cab();
       ps.forEach(function (s) {
-        if (cabe(10)) cab(); f(10.5, TINTA, true); d.text(corta(s.name, 42), X[0], y + 6); f(9.5, TINTA); dir(R(s.share), X[1], y + 6); dir(R(s.paid + s.sent - s.got), X[2], y + 6);
-        f(10.5, s.net > 0 ? CX : s.net < 0 ? PS : CINZA, true); dir(s.net ? R(Math.abs(s.net)) : "Em dia", X[3], y + 4.4); if (s.net) { f(8, s.net > 0 ? CX : PS); dir(s.net > 0 ? "recebe" : "paga", X[3], y + 7.8); }
+        if (cabe(10)) cab(); f(10.5, TINTA, true); d.text(corta(s.name, 42), X[0], y + (s.com.length ? 4.4 : 6)); if (s.com.length) { f(8, CINZA); d.text(corta("com " + s.com.join(", "), 44), X[0], y + 7.8); } f(9.5, TINTA); dir(R(s.share), X[1], y + 6); dir(R(s.paid + s.sent - s.got), X[2], y + 6);
+        f(10.5, s.net > 0 ? CX : s.net < 0 ? PS : CINZA, true); dir(s.net ? R(Math.abs(s.net)) : "Em dia", X[3], y + (s.net ? 4.4 : 6)); if (s.net) { f(8, s.net > 0 ? CX : PS); dir(s.net > 0 ? "recebe" : "paga", X[3], y + 7.8); }
         y += 9.6; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
       });
       if (!ts.length) { y += 8; f(12, CX, true); d.text("Todos estão quites.", M, y); return; }
@@ -115,12 +116,12 @@
         nova(); destino[e.id] = d.getCurrentPageInfo().pageNumber;
         f(9.5, CX, true); d.text("Voltar aos gastos", M, y); volta.push({ p: destino[e.id], y: y - 4, id: e.id, w: d.getTextWidth("Voltar aos gastos") }); y += 9;
         f(15, TINTA, true); d.text(corta("Itens comprados: " + e.desc, L), M, y); y += 5.5; f(9.5, CINZA); d.text(corta(data(e.date) + ", " + nome(e.payer) + " pagou " + R(e.amount), L), M, y); y += 5;
-        if (e.fund) { f(9.5, CX, true); d.text(lim("Caixa " + R(e.fund)), M, y); } if (e.amount > e.fund) { f(9.5, PS, true); d.text(lim("Pessoal " + R(e.amount - e.fund)), e.fund ? M + 44 : M, y); } y += 2;
+        if (e.fund) { f(9.5, CX, true); d.text(lim("Caixa " + R(e.fund)), M, y); } if (e.amount > e.fund) { f(9.5, PS, true); d.text(lim("Gastos pessoais " + R(e.amount - e.fund)), e.fund ? M + 44 : M, y); } y += 2;
         function cab() { f(9, CINZA); d.text("Item", M, y + 4); dir("Quantidade", W - M - 28, y + 4); dir("Valor", W - M, y + 4); y += 6; d.setDrawColor(TINTA[0], TINTA[1], TINTA[2]).setLineWidth(.4).line(M, y, W - M, y); }
         cab();
         e.items.forEach(function (i, k) {
           if (cabe(6.4)) cab(); if (k % 2) { pinta(FUNDO); d.rect(M, y, L, 6.4, "F"); }
-          f(10, TINTA); d.text(corta(i.name, L - 52), M + 1, y + 4.5); f(9.5, CINZA); dir(i.qty.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + i.unit, W - M - 28, y + 4.5); f(10, TINTA, true); dir(R(i.total), W - M - 1, y + 4.5); y += 6.4;
+          f(10, TINTA); if (i.who) { f(10, PS, true); } d.text(corta(i.name + (i.who ? " (só de " + nome(i.who) + ")" : ""), L - 52), M + 1, y + 4.5); f(9.5, CINZA); dir(i.qty.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + i.unit, W - M - 28, y + 4.5); f(10, TINTA, true); dir(R(i.total), W - M - 1, y + 4.5); y += 6.4;
         });
         var s = e.items.reduce(function (a, i) { return a + i.total; }, 0); total("Soma dos itens", R(s), TINTA);
         if (s !== e.amount) { cabe(6); f(9, CINZA); d.text(lim("O valor pago foi " + R(e.amount) + ". Diferença de " + R(Math.abs(e.amount - s)) + "."), M, y + 4); y += 6; }

@@ -26,7 +26,7 @@
     return v <= 1e8 ? v : NaN; // acima de 1 milhão é engano, como colar a chave da nota
   }
 
-  function pessoa(nome, kid) { return { id: uid(), name: nome, kid: !!kid, drinks: !kid, group: "", pix: "" }; }
+  function pessoa(nome, kid) { return { id: uid(), name: nome, kid: !!kid, drinks: !kid, group: "", pays: false, pix: "" }; }
   function deposito(valor, data, nota) { return { id: uid(), amount: valor, date: data, note: nota }; }
   function novaViagem(o) {
     var ps = [], i;
@@ -48,6 +48,10 @@
     return Math.max(0, Math.min(valor, livre));
   }
 
+  /* Itens que são só de uma pessoa: { id: centavos }. Eles não saem do caixa nem são divididos. */
+  function donos(e) { var r = {}; (e.items || []).forEach(function (i) { if (i.who) r[i.who] = (r[i.who] || 0) + i.total; }); return r; }
+  /* fundo: pago com o caixa; proprio: itens de uma pessoa só; resto: do bolso, para dividir. */
+  function partes(e) { var d = donos(e), p = Object.keys(d).reduce(function (a, k) { return a + d[k]; }, 0); return { fundo: e.fund || 0, proprio: p, resto: e.amount - (e.fund || 0) - p, donos: d }; }
   function quemDivide(v, e) {
     if (Array.isArray(e.parts)) return v.people.filter(function (p) { return e.parts.indexOf(p.id) > -1; });
     if (e.parts === "beb") return v.people.filter(function (p) { return p.drinks && !p.kid; });
@@ -55,7 +59,7 @@
   }
   /* Divide a parte fora do caixa em centavos inteiros: a soma é sempre igual ao total. */
   function dividir(v, e) {
-    var val = e.amount - (e.fund || 0), ps = quemDivide(v, e); if (!ps.length) ps = v.people;
+    var pt = partes(e), val = pt.resto, ps = quemDivide(v, e); if (!ps.length) ps = v.people;
     var w = ps.map(function (p) { return p.kid ? v.kidShare : 1; });
     var tot = w.reduce(function (a, b) { return a + b; }, 0);
     if (!tot) { w = ps.map(function () { return 1; }); tot = ps.length; }
@@ -67,6 +71,7 @@
     });
     resto.sort(function (a, b) { return b.f - a.f; });
     for (var i = 0; falta > 0; i++, falta--) r[resto[i % resto.length].id]++;
+    Object.keys(pt.donos).forEach(function (id) { r[id] = (r[id] || 0) + pt.donos[id]; });
     return r;
   }
 
@@ -80,8 +85,8 @@
     function u(id) {
       var k = unidade(v, id);
       if (!m[k]) {
-        var p = v.people.filter(function (x) { return x.id === id; })[0];
-        m[k] = { key: k, rep: id, name: p ? (p.group.trim() || p.name) : "Pessoa removida", paid: 0, share: 0, sent: 0, got: 0, net: 0 };
+        var g = v.people.filter(function (x) { return unidade(v, x.id) === k; }), pg = g.filter(function (x) { return x.pays; })[0], p = pg || g.filter(function (x) { return !x.kid; })[0] || g[0];
+        m[k] = { key: k, rep: p ? p.id : id, name: !p ? "Pessoa removida" : pg || g.length < 2 ? p.name : p.group.trim(), com: pg ? g.filter(function (x) { return x !== pg; }).map(function (x) { return x.name; }) : [], paid: 0, share: 0, sent: 0, got: 0, net: 0 };
         ordem.push(m[k]);
       }
       return m[k];
@@ -127,11 +132,30 @@
       if (parte || meu) gs.push({ e: e, parte: parte, pagou: meu ? e.amount - e.fund : 0, n: ids.filter(function (i) { return d[i]; }).length });
     });
     var ts = acerto(v).map(function (t, i) { return { from: t.from, to: t.to, amount: t.amount, i: i }; });
-    return { s: saldos(v).filter(function (s) { return s.key === k; })[0], fundo: fundo, gastos: gs, paga: ts.filter(function (t) { return t.from.key === k; }), recebe: ts.filter(function (t) { return t.to.key === k; }) };
+    var mem = {}; gs.forEach(function (g) { var d = dividir(v, g.e); Object.keys(d).forEach(function (i) { if (unidade(v, i) === k) mem[i] = (mem[i] || 0) + d[i]; }); });
+    return { membros: v.people.filter(function (p) { return unidade(v, p.id) === k; }).map(function (p) { return { id: p.id, name: p.name, parte: mem[p.id] || 0 }; }), s: saldos(v).filter(function (s) { return s.key === k; })[0], fundo: fundo, gastos: gs, paga: ts.filter(function (t) { return t.from.key === k; }), recebe: ts.filter(function (t) { return t.to.key === k; }) };
   }
   /* Quem aparece na divisão: criança sozinha que não paga fica de fora. */
   function perfis(v) {
     return saldos(v).filter(function (s) { return s.paid || s.share || s.sent || s.got || v.people.some(function (p) { return !p.kid && unidade(v, p.id) === s.key; }); });
+  }
+
+  /* "Rafa: Sandra, Gabi e Dany" -> [["Rafa", "Sandra", "Gabi", "Dany"]]. O primeiro de cada linha é quem paga. */
+  function lerFamilias(t) {
+    return String(t).split(/\n/).map(function (l) { return l.split(/[:,;+]|\s+e\s+/i).map(function (n) { return n.replace(/^[\s\-*•]+|\s+$/g, "").slice(0, 40); }).filter(Boolean); }).filter(function (a) { return a.length; });
+  }
+  function igual(a, b) { function l(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); } return l(a) === l(b); }
+  function usado(v, id) {
+    return v.expenses.some(function (e) { return e.payer === id || Array.isArray(e.parts) && e.parts.indexOf(id) > -1 || e.items.some(function (i) { return i.who === id; }); }) || v.moves.some(function (m) { return m.from === id || m.to === id; });
+  }
+  function generico(p) { return /^(adulto|criança) \d+$/i.test(p.name); }
+  /* Casa com quem já existe pelo nome, depois ocupa "Adulto N" sem lançamentos, e só então cria gente nova. */
+  function montaFamilias(v, fams) {
+    var ja = {}; function pega(p) { ja[p.id] = 1; return p; }
+    var ps = fams.map(function (f) { return f.map(function (n) { var p = v.people.filter(function (p) { return !ja[p.id] && igual(p.name, n); })[0]; return p ? pega(p) : n; }); });
+    ps = ps.map(function (f) { return f.map(function (x) { if (typeof x !== "string") return x; var p = v.people.filter(function (p) { return !ja[p.id] && !p.kid && generico(p) && !usado(v, p.id); })[0]; if (!p) { p = pessoa(x, false); v.people.push(p); } p.name = x; return pega(p); }); });
+    ps.forEach(function (f) { f.forEach(function (p, i) { p.group = f.length > 1 ? "Família " + f[0].name : ""; p.pays = f.length > 1 && !i; }); });
+    return v.people.filter(function (p) { return !ja[p.id] && generico(p) && !p.kid && !usado(v, p.id); });
   }
 
   /* Aceita backup deste app (v3), da versão com lista de mercado (v2) e do Caixa de Viagem antigo (v1). */
@@ -169,18 +193,19 @@
   }
   function limpaItens(a) {
     return (Array.isArray(a) ? a : []).slice(0, 500).filter(function (i) { return i && typeof i.total === "number" && isFinite(i.total) && Math.abs(i.total) < 1e9; }).map(function (i) {
-      return { name: txt(i.name, "Item"), qty: typeof i.qty === "number" && isFinite(i.qty) && i.qty > 0 ? i.qty : 1, unit: txt(i.unit, "un").slice(0, 6), total: Math.round(i.total) };
+      return { name: txt(i.name, "Item"), qty: typeof i.qty === "number" && isFinite(i.qty) && i.qty > 0 ? i.qty : 1, unit: txt(i.unit, "un").slice(0, 6), total: Math.round(i.total), who: txt(i.who) };
     });
   }
   function limpa(t) {
     if (!t.people.length || !Array.isArray(t.moves) || !Array.isArray(t.deposits)) throw Error("viagem inválida");
-    var ps = t.people.map(function (p) { return { id: txt(p.id, uid()), name: txt(p.name, "Sem nome"), kid: !!p.kid, drinks: !!p.drinks, group: txt(p.group), pix: txt(p.pix) }; });
+    var ps = t.people.map(function (p) { return { id: txt(p.id, uid()), name: txt(p.name, "Sem nome"), kid: !!p.kid, drinks: !!p.drinks, group: txt(p.group), pays: !!p.pays, pix: txt(p.pix) }; });
     var ids = ps.map(function (p) { return p.id; });
     function quem(x) { if (ids.indexOf(x) < 0) throw Error("pessoa inexistente"); return x; }
     var ex = t.expenses.map(function (e) {
-      var a = valor(e.amount);
-      return { id: txt(e.id, uid()), amount: a, fund: Math.min(a, valor(e.fund || 0)), desc: txt(e.desc), cat: txt(e.cat, "outro"), date: data(e.date, hoje()), payer: quem(e.payer),
-        parts: Array.isArray(e.parts) ? e.parts.filter(function (x) { return ids.indexOf(x) > -1; }) : e.parts === "beb" ? "beb" : null, items: limpaItens(e.items), key: /^\d{44}$/.test(e.key) ? e.key : "", created: +e.created || 0 };
+      var a = valor(e.amount), its = limpaItens(e.items); its.forEach(function (i) { if (ids.indexOf(i.who) < 0) i.who = ""; });
+      var pr = partes({ amount: a, items: its }).proprio; if (pr < 0 || pr > a) { its.forEach(function (i) { i.who = ""; }); pr = 0; }
+      return { id: txt(e.id, uid()), amount: a, fund: Math.min(a - pr, valor(e.fund || 0)), desc: txt(e.desc), cat: txt(e.cat, "outro"), date: data(e.date, hoje()), payer: quem(e.payer),
+        parts: Array.isArray(e.parts) ? e.parts.filter(function (x) { return ids.indexOf(x) > -1; }) : e.parts === "beb" ? "beb" : null, items: its, key: /^\d{44}$/.test(e.key) ? e.key : "", created: +e.created || 0 };
     });
     var ds = ex.map(function (e) { return e.date; }).sort(), a = data(t.start, ds[0] || hoje()), b = data(t.end, ds[ds.length - 1] || a);
     return { id: txt(t.id, uid()), name: txt(t.name, "Viagem"), start: a, end: b < a ? a : b, currency: /^[A-Z]{3}$/.test(t.currency) ? t.currency : "BRL",
@@ -189,6 +214,6 @@
       moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;

@@ -18,3 +18,6 @@ test("duas fotos da mesma nota não repetem itens", () => {
   ok.equal(T.junta(i(1, 2, 3), i(4, 5, 6)).length, 6);
   ok.equal(T.junta(i(9, 5, 5, 5), i(5, 5, 5, 7)).length, 8); // só iguais: não dá para saber, mantém
 });
+test("item cancelado sai, vale o total final e @Nome marca o dono", () => {
+  const r = T.lerTexto("CONTROLE:002744\nCodigo Descricao Qtde UN Vl.Unit Vl.Total\n7894900027013 Ref Pet Coca Cola 2l 1 Un 11,99 11,99\n7898067360044 Gelo 3kg Cubos 1 Un 13,99 13,99\n7898067360044 Gelo 3kg Cubos 1 Un 13,99 13,99 @Zé da Praia\nSUBTOTAL R$ 39,97\nITEM NUMERO 002 CANCELADO 13,99\nSUBTOTAL R$ 25,98\nValor Total R$ 25,98\nData Emis.: 29/12/2026 18:07:08");
+  ok.deepEqual(t(r), [["Ref Pet Coca Cola 2l", 1, "un", 1199], ["Gelo 3kg Cubos", 1, "un", 1399]]); ok.equal(r.items[1].dono, "Zé da Praia"); ok.equal(r.total, 2598); ok.equal(r.date, "2026-12-29"); });
