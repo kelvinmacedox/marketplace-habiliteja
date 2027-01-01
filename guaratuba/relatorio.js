@@ -98,10 +98,23 @@
       if (ps.length) { ps.forEach(function (g) { var e = g[0]; linha(g[3] + e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + g[2] + (g[1] < e.amount ? ". Parte de " + R(e.amount) : ""), R(g[1]), PS, e.id, e.items.length, g[3] ? null : etiquetas(e)); }); total("Total de gastos pessoais", R(pess), PS); }
       else { f(10.5, TINTA); d.text("Nenhum até agora.", M, y + 5); y += 8; }
     }
-    function entre(e) { var r = N.dividir(v, Object.assign({}, e, { amount: e.amount - N.partes(e).proprio, items: [] })), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n + " pessoas"; }
+    function entre(e) { var r = N.dividir(v, Object.assign({}, e, { amount: e.amount - N.partes(e).proprio, items: [] })), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : n + " pessoas, " + R(N.presenca(v, e).cada) + " cada"; }
     function divisao() {
       if (!so) nova(), y -= 8;
-      var ps = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), ts = N.acerto(v);
+      var ps = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), ts = N.pagamentos(v);
+      /* Uma linha por pagamento, lida como frase: Fulano paga R$ X para Beltrano. */
+      titulo("Quem paga para quem", ts.length ? "Com estes pagamentos, todos ficam quites. As contas foram somadas para fazer menos Pix." : null);
+      if (!ts.length) { y += 3; f(12, CX, true); d.text("Todos estão quites.", M, y); y += 3; }
+      ts.forEach(function (t) {
+        var pix = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === t.to.key; })[0], h = pix ? 18.5 : 14, c = (L - 48) / 2; cabe(h + 2);
+        pinta(FUNDO); d.roundedRect(M, y, L, h, 2.5, 2.5, "F");
+        f(11.5, TINTA, true); d.text(corta(t.from.name, c), M + 4, y + 6.2); d.text(corta(t.to.name, c), M + c + 16, y + 6.2);
+        f(8.5, PS, true); d.text("paga", M + 4, y + 10.6); f(8.5, CX, true); d.text("recebe", M + c + 16, y + 10.6);
+        d.setDrawColor(CINZA[0], CINZA[1], CINZA[2]).setLineWidth(.5); var x = M + c + 5, yy = y + 7; d.line(x, yy, x + 7, yy); d.line(x + 4.8, yy - 2, x + 7, yy); d.line(x + 4.8, yy + 2, x + 7, yy);
+        f(12.5, TINTA, true); dir(R(t.amount), W - M - 4, y + 8.4);
+        if (pix) { f(9, CINZA); d.text(corta("Pix de " + t.to.name + ": " + pix.pix, L - 8), M + 4, y + 15.4); }
+        y += h + 2;
+      });
       titulo("Quanto cada um paga ou recebe", "Parte é o que cabe à pessoa nos gastos pessoais. Já pagou é o que ela gastou do bolso, mais o que já acertou.");
       var X = [M, M + 66, M + 95, W - M];
       function cab() { f(9, CINZA); d.text("Pessoa", X[0], y + 4); dir("Parte", X[1], y + 4); dir("Já pagou", X[2], y + 4); dir("Resultado", X[3], y + 4); y += 6; d.setDrawColor(TINTA[0], TINTA[1], TINTA[2]).setLineWidth(.4).line(M, y, W - M, y); }
@@ -111,15 +124,13 @@
         f(10.5, s.net > 0 ? CX : s.net < 0 ? PS : CINZA, true); dir(s.net ? R(Math.abs(s.net)) : "Em dia", X[3], y + (s.net ? 4.4 : 6)); if (s.net) { f(8, s.net > 0 ? CX : PS); dir(s.net > 0 ? "recebe" : "paga", X[3], y + 7.8); }
         y += 9.6; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
       });
-      if (!ts.length) { y += 8; f(12, CX, true); d.text("Todos estão quites.", M, y); return; }
-      titulo("Quem paga quem", "Com estes pagamentos, todos ficam quites.", null, 40);
-      var para = {}; ts.forEach(function (t) { (para[t.to.key] = para[t.to.key] || []).push(t); });
-      Object.keys(para).forEach(function (k) {
-        var a = para[k], pix = v.people.filter(function (p) { return p.pix && N.unidade(v, p.id) === k; })[0]; cabe(28); y += 3;
-        function cabeca(cont) { pinta(CX); d.roundedRect(M, y, L, 10, 2.5, 2.5, "F"); f(11.5, BRANCO, true); d.text(corta(a[0].to.name + " recebe" + (cont ? " (continuação)" : ""), L - 40), M + 4, y + 6.5); dir(R(a.reduce(function (s, t) { return s + t.amount; }, 0)), W - M - 4, y + 6.5); y += 10; }
-        cabeca(); if (pix) { f(9.5, CINZA); d.text(corta("Pix: " + pix.pix, L - 8), M + 4, y + 5.5); y += 7; }
-        a.forEach(function (t) { if (cabe(8)) cabeca(true); f(10.5, TINTA); d.text(corta("de " + t.from.name, L - 40), M + 4, y + 5.4); f(10.5, TINTA, true); dir(R(t.amount), W - M - 4, y + 5.4); y += 7.6; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M + 4, y, W - M - 4, y); });
-        y += 3;
+      if (!pess) return;
+      titulo("Quanto deu por pessoa", "Só para saber: a parte de cada um nos gastos pessoais, sem descontar o que já pagou.");
+      N.porPessoa(v).forEach(function (t) {
+        var so = t.ps.length < 2; cabe(so ? 7 : 7 + t.ps.length * 5.6);
+        if (!so) { f(10.5, TINTA, true); d.text(corta("Família " + t.name.replace(/^família /i, ""), L - 40), M, y + 5); dir(R(t.total), W - M, y + 5); y += 6; }
+        t.ps.forEach(function (p) { cabe(6); f(10, TINTA, so); d.text(corta(p.name, L - 44), so ? M : M + 4, y + 4.6); dir(R(p.val), W - M, y + 4.6); y += 5.6; });
+        y += 1.4; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
       });
     }
     function itens() {

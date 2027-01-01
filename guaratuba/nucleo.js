@@ -66,9 +66,20 @@
   }
   /* Quem participou do gasto: famílias dentro e fora; "val" é a parte de cada uma no que foi dividido. */
   function presenca(v, e) {
-    var d = quemDivide(v, e), r = { dentro: [], fora: [], val: {}, n: {} }, q = e.parts === undefined ? {} : dividir(v, { amount: partes(e).resto, fund: 0, items: [], parts: e.parts });
+    var d = quemDivide(v, e), r = { dentro: [], fora: [], val: {}, n: {}, cada: 0 }, q = e.parts === undefined ? {} : dividir(v, { amount: partes(e).resto, fund: 0, items: [], parts: e.parts });
+    Object.keys(q).forEach(function (i) { r.cada = Math.max(r.cada, q[i]); });
     turmas(v).forEach(function (t) { var n = t.ps.filter(function (p) { return d.indexOf(p) > -1; }).length; r.n[t.name] = n; r.val[t.name] = t.ps.reduce(function (a, p) { return a + (q[p.id] || 0); }, 0); if (t.livre && !r.val[t.name]) return; if (n || !t.livre) r[n ? "dentro" : "fora"].push(t.name); });
     return r;
+  }
+  /* Quanto cada pessoa gastou na viagem fora do caixa, sem descontar o que já pagou. */
+  function porPessoa(v) {
+    var t = {}; v.expenses.forEach(function (e) { var d = dividir(v, e); Object.keys(d).forEach(function (i) { t[i] = (t[i] || 0) + d[i]; }); });
+    return turmas(v).map(function (m) { var ps = m.ps.filter(function (p) { return t[p.id] || !(p.kid && !v.kidShare); }).map(function (p) { return { name: p.name, val: t[p.id] || 0 }; }); return { name: m.name, ps: ps, total: ps.reduce(function (a, p) { return a + p.val; }, 0) }; }).filter(function (m) { return m.ps.length; });
+  }
+  /* Pagamentos na ordem de quem paga; "i" é a posição em acerto(). */
+  function pagamentos(v) {
+    var ord = [], ts = acerto(v).map(function (t, i) { if (ord.indexOf(t.from.key) < 0) ord.push(t.from.key); return { from: t.from, to: t.to, amount: t.amount, i: i }; });
+    return ts.sort(function (a, b) { return ord.indexOf(a.from.key) - ord.indexOf(b.from.key) || a.i - b.i; });
   }
   /* Gastos que podem ser o mesmo lançado duas vezes: mesma nota ou mesmo valor. */
   function iguais(v, e) { return v.expenses.filter(function (x) { return x.id !== e.id && (x.amount === e.amount || !!e.key && x.key === e.key); }); }
@@ -233,6 +244,6 @@
       moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, turmas: turmas, presenca: presenca, iguais: iguais, repetidos: repetidos, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, turmas: turmas, presenca: presenca, iguais: iguais, repetidos: repetidos, porPessoa: porPessoa, pagamentos: pagamentos, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;
