@@ -70,6 +70,12 @@
     turmas(v).forEach(function (t) { var n = t.ps.filter(function (p) { return d.indexOf(p) > -1; }).length; r.n[t.name] = n; r.val[t.name] = t.ps.reduce(function (a, p) { return a + (q[p.id] || 0); }, 0); if (t.livre && !r.val[t.name]) return; if (n || !t.livre) r[n ? "dentro" : "fora"].push(t.name); });
     return r;
   }
+  /* Gastos que podem ser o mesmo lançado duas vezes: mesma nota ou mesmo valor. */
+  function iguais(v, e) { return v.expenses.filter(function (x) { return x.id !== e.id && (x.amount === e.amount || !!e.key && x.key === e.key); }); }
+  function repetidos(v) {
+    var ja = {}, r = []; v.expenses.forEach(function (e) { if (ja[e.id]) return; var g = [e].concat(iguais(v, e)); if (g.length > 1) { g.forEach(function (x) { ja[x.id] = 1; }); r.push(g); } });
+    return r;
+  }
   /* Divide a parte fora do caixa em centavos inteiros: a soma é sempre igual ao total. */
   function dividir(v, e) {
     var pt = partes(e), val = pt.resto, ps = quemDivide(v, e); if (!ps.length) ps = v.people;
@@ -227,6 +233,6 @@
       moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, turmas: turmas, presenca: presenca, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, turmas: turmas, presenca: presenca, iguais: iguais, repetidos: repetidos, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;

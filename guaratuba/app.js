@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 8; // igual ao número em sw.js
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 9; // igual ao número em sw.js
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }
@@ -102,7 +102,7 @@
     gastos: function (v) {
       var cs = CATS.map(function (c) { return c[0]; }).filter(function (c) { return v.expenses.some(function (e) { return e.cat === c; }); });
       if (!v.expenses.length) return '<section><div class="nota"><b>Nenhum gasto ainda.</b><p>Toque em Ler nota ou em Novo gasto para começar.</p></div></section>';
-      return '<section>' + origens(v, true) + '<p class="s" style="margin-top:10px">' + (ui.orig ? "Mostrando só os gastos " + (ui.orig === "cx" ? "do caixa" : "pessoais") + ". Toque de novo para ver todos." : "Toque em um dos quadros para ver só aquele tipo.") + '</p></section><section><input class="campo" id="gq" type="search" placeholder="Buscar motivo ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '">' + (cs.length > 1 ? '<div class="chips" role="group" aria-label="Filtrar por tipo">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + "</div>" : "") + '<div id="res">' + gastosHTML(v) + "</div></section>";
+      return '<section>' + origens(v, true) + '<p class="s" style="margin-top:10px">' + (ui.orig ? "Mostrando só os gastos " + (ui.orig === "cx" ? "do caixa" : "pessoais") + ". Toque de novo para ver todos." : "Toque em um dos quadros para ver só aquele tipo.") + '</p></section>' + repetidosHTML(v) + '<section><input class="campo" id="gq" type="search" placeholder="Buscar motivo ou pessoa" aria-label="Buscar gasto" value="' + esc(ui.gq) + '">' + (cs.length > 1 ? '<div class="chips" role="group" aria-label="Filtrar por tipo">' + chip("gcat", "", "Todos", !ui.gcat) + cs.map(function (c) { return chip("gcat", c, cat(c), ui.gcat === c); }).join("") + "</div>" : "") + '<div id="res">' + gastosHTML(v) + "</div></section>";
     },
     itens: function (v) {
       if (!v.expenses.some(function (e) { return e.items.length; })) return '<section><div class="nota"><b>Nenhum item ainda.</b><p>Toque em Ler nota e fotografe o cupom. Os produtos aparecem aqui com valor e quem pagou.</p></div></section>';
@@ -149,6 +149,10 @@
   function familias(v) {
     var m = {}; v.people.forEach(function (p) { var k = p.group.trim().toLowerCase(); if (k) (m[k] = m[k] || []).push(p); });
     return Object.keys(m).map(function (k) { return m[k].sort(function (a, b) { return b.pays - a.pays; }); });
+  }
+  function repetidosHTML(v) {
+    var r = N.repetidos(v); if (!r.length) return "";
+    return '<section class="nota rep"><h2>Confira se não repetiu</h2><p class="s">Estes gastos têm o mesmo valor ou a mesma nota. Se for o mesmo, abra um deles e exclua em Editar gasto.</p>' + r.map(function (g) { return "<div>" + g.map(function (e) { return '<button type="button" data-act="ver" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(quando(e.date) + ", " + nome(v, e.payer)) + ' pagou</small></span><b class="n">' + R(e.amount) + "</b></button>"; }).join("") + "</div>"; }).join("") + "</section>";
   }
   function gastosHTML(v) {
     var q = liso(ui.gq), d = "";
@@ -211,7 +215,7 @@
     var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
     var f = abre(e ? "Editar gasto" : "Novo gasto",
       '<div class="ler"><b>Nota fiscal</b><p class="s">O QR Code fica no fim da nota e traz a lista exata.</p><div id="cam" hidden><video id="vid" playsinline muted></video><p>Encha o quadro com o QR Code e segure firme</p><button type="button" class="b" id="camx">Fechar câmera</button></div><button type="button" class="b p w" id="nqr">' + ic("qr") + 'Ler QR Code</button><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b p" id="nok">Ler texto</button></div></div><div id="nst" class="s" role="status"></div></div>' +
-      dinheiro("ga", "Valor", e ? e.amount : null) +
+      dinheiro("ga", "Valor", e ? e.amount : null) + '<p class="neg rp" id="grp" role="status"></p>' +
       '<label class="f">Motivo<input class="campo" id="gd" maxlength="60" placeholder="Mercado, gelo, balsa" value="' + esc(e ? e.desc : "") + '"></label>' +
       '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
       '<div class="f">Tipo<div class="chips" role="radiogroup" aria-label="Tipo" id="gc"></div></div>' +
@@ -247,6 +251,8 @@
     function origem() {
       var tudo = N.centavos($("ga").value) || 0, prop = proprios(), a = Math.max(0, tudo - prop), livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
       $("gx").textContent = (!a && prop ? "O caixa não muda." : usa === "bolso" ? "O caixa não muda. " + (a ? R(a) : "O valor") + " entra na divisão." : !livre ? "O caixa está zerado. Vira gasto pessoal de " + p + " e entra na divisão." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? R(a) + " saem do caixa, que fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " viram gasto pessoal de " + p + " e entram na divisão.") + (prop ? " " + R(prop) + " ficam só na conta de quem pegou os itens." : "");
+      var rp = tudo ? N.iguais(v, { id: id, amount: tudo, key: chave })[0] : null;
+      $("grp").textContent = rp ? "Já existe um gasto " + (rp.amount === tudo ? "de " + R(tudo) : "com esta nota") + ": " + rp.desc + ", " + quando(rp.date).toLowerCase() + ", " + nome(v, rp.payer) + " pagou. Confira se não é o mesmo." : "";
       $("gdv").hidden = tudo > 0 && fund === a;
       var q = ids(), d = N.dividir(v, { amount: a - fund, fund: 0, items: [], parts: q }), n = Object.keys(d).filter(function (k) { return d[k]; }), fora = turmas.filter(function (t) { return !t.livre && !dentro(t); }).map(function (t) { return t.name; });
       $("gpr").textContent = !q.length ? "Ninguém escolhido." : (a > fund ? (n.length === 1 ? "Fica tudo com " + nome(v, n[0]) + "." : "Dividido por " + n.length + " pessoas, até " + R(Math.max.apply(null, n.map(function (k) { return d[k]; }))) + " para cada.") : "") + (fora.length ? " Fora: " + lista(fora) + "." : "");

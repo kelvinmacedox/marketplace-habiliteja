@@ -128,3 +128,5 @@ dialog .total{margin-top:10px}
 .f>p.s{font-weight:400}.it small.div{margin-top:6px;color:var(--ink)}.it small.div.fora{margin-top:2px;color:var(--soft)}
 .turmas li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:60px;border-bottom:1px solid var(--line)}.turmas li>span{flex:1;min-width:0}.turmas li span b,.turmas li span small{display:block}.turmas .fora b{text-decoration:line-through;font-weight:500;color:var(--soft)}
 .it small.div b{display:inline}
+.rp{margin-top:8px;font-size:16px;font-weight:600}.rp:empty{display:none}
+.rep div{margin-top:12px;background:var(--bg);border-radius:12px;padding:2px 14px}.rep button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;text-align:left}.rep button+button{border-top:1px solid var(--line)}.rep span b,.rep small{display:block}

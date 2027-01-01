@@ -53,3 +53,6 @@ test("família ausente não paga o gasto", () => {
   const v = nova(); N.montaFamilias(v, N.lerFamilias("Ana: Beto, Carla\nEdu: Fê\nGil")); const g = id => v.people.find(p => p.name === id);
   const e = gasto(v, { amount: 9000, payer: g("Edu").id, parts: v.people.filter(p => !p.kid && p.group !== "Família Ana").map(p => p.id) }) || v.expenses[0];
   ok.deepEqual(N.presenca(v, v.expenses[0]).fora, ["Ana"]); const s = N.saldos(v).find(s => s.name === "Ana"); ok.equal(s ? s.share : 0, 0); quita(v); });
+test("aponta gastos de mesmo valor ou mesma nota", () => {
+  const v = nova(), a = v.people[0].id, k = "4".repeat(44); [[500], [700], [500], [900, k], [950, k]].forEach(([amount, key], i) => gasto(v, { id: "g" + i, amount, payer: a, key: key || "" }));
+  ok.deepEqual(N.repetidos(v).map(g => g.map(e => e.amount)), [[500, 500], [900, 950]]); });
