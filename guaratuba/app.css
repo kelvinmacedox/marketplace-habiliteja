@@ -124,3 +124,7 @@ dialog .total{margin-top:10px}
 .ni{grid-template-columns:minmax(0,1fr) 100px 44px;padding:12px 0;margin:0;border-bottom:1px solid var(--line)}.ni .quem{grid-column:1;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:400;color:var(--soft)}.ni .quem select{flex:1;min-height:44px;border:0;border-radius:12px;padding:6px 10px;background:var(--fill);color:var(--ink);font-size:16px;font-weight:600}.ni.de .quem select{background:var(--pessoalbg);color:var(--pessoal)}.ni small{grid-column:2/-1;margin:0;align-self:center}
 .tirado{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--fill);border-radius:12px;padding:4px 14px;margin-top:10px;font-weight:500;font-size:16px}.tirado button{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .fam{width:100%;display:flex;align-items:center;gap:12px;padding:10px 0;min-height:64px;border-bottom:1px solid var(--line)}.fam b,.fam small{display:block}
+.pres .chip[aria-pressed=true]::before{content:"✓ ";font-weight:700}.pres .chip[aria-pressed=false]{text-decoration:line-through;color:var(--soft)}
+.f>p.s{font-weight:400}.it small.div{margin-top:6px;color:var(--ink)}.it small.div.fora{margin-top:2px;color:var(--soft)}
+.turmas li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:60px;border-bottom:1px solid var(--line)}.turmas li>span{flex:1;min-width:0}.turmas li span b,.turmas li span small{display:block}.turmas .fora b{text-decoration:line-through;font-weight:500;color:var(--soft)}
+.it small.div b{display:inline}

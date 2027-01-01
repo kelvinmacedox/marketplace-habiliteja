@@ -9,6 +9,7 @@ App de celular para controlar o dinheiro da viagem: saldo do caixa, gastos com m
 - Só a parte paga do bolso (gasto pessoal) é dividida. A aba Divisão mostra quanto cada pessoa paga ou recebe; toque no nome para ver a conta.
 - Item marcado com uma pessoa em "Para quem" sai do caixa e fica só na conta dela.
 - Família: a parte de todos é somada e o pagador acerta por eles (Grupo > Famílias).
+- "Quem participou" tira da divisão de um gasto a família que não estava.
 - Verde-mar é sempre caixa e laranja é sempre gasto pessoal, no app e no PDF.
 
 ## Colocar no ar (uma vez)

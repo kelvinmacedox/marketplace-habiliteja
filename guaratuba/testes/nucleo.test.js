@@ -49,3 +49,7 @@ test("famílias por lista: o primeiro paga pela soma de todos", () => {
   const l = N.lerFamilias("Ana: Beto, Carla e Duda\n\nZe\nEdu e Fernanda"); ok.deepEqual(l, [["Ana", "Beto", "Carla", "Duda"], ["Ze"], ["Edu", "Fernanda"]]);
   const sobra = N.montaFamilias(v, l); ok.equal(sobra.length, 6); ok.equal(v.people.length, 15); ok.equal(v.people[2].name, "Zé");
   const s = N.saldos(v).find(s => s.name === "Ana"); ok.equal(s.share, 400); ok.deepEqual(s.com, ["Beto", "Carla", "Duda"]); ok.equal(N.extrato(v, s.rep).membros.reduce((a, m) => a + m.parte, 0), 400); quita(v); });
+test("família ausente não paga o gasto", () => {
+  const v = nova(); N.montaFamilias(v, N.lerFamilias("Ana: Beto, Carla\nEdu: Fê\nGil")); const g = id => v.people.find(p => p.name === id);
+  const e = gasto(v, { amount: 9000, payer: g("Edu").id, parts: v.people.filter(p => !p.kid && p.group !== "Família Ana").map(p => p.id) }) || v.expenses[0];
+  ok.deepEqual(N.presenca(v, v.expenses[0]).fora, ["Ana"]); const s = N.saldos(v).find(s => s.name === "Ana"); ok.equal(s ? s.share : 0, 0); quita(v); });

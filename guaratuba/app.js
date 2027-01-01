@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 7; // igual ao número em sw.js
+  var N = NUCLEO, KEY = "viagemGuaratuba.v2", VERSAO = 8; // igual ao número em sw.js
   var CATS = [["merc", "Mercado"], ["beb", "Bebida alcoólica"], ["alim", "Restaurante"], ["hosp", "Hospedagem"], ["trans", "Transporte"], ["pass", "Passeio"], ["saude", "Farmácia"], ["comp", "Compras"], ["outro", "Outros"]];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function $(id) { return document.getElementById(id); }
@@ -157,7 +157,7 @@
     return "<ul>" + a.map(function (e) {
       var c = "";
       if (e.date !== d) { d = e.date; c = '<li style="display:flex;justify-content:space-between;margin-top:20px"><b>' + quando(d) + '</b><small class="n">' + R(a.reduce(function (s, x) { return s + (x.date === d ? x.amount : 0); }, 0)) + "</small></li>"; }
-      return c + '<li class="it"><button class="ed" data-act="ver" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + (e.items.length ? '<small class="vi">Ver ' + pl(e.items.length, "item", "itens") + "</small>" : "") + '</span><span class="n v">' + R(e.amount) + "</span></button></li>";
+      return c + '<li class="it"><button class="ed" data-act="ver" data-id="' + esc(e.id) + '"><span><b>' + esc(e.desc) + "</b><small>" + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + dividem(v, e) + (e.items.length ? '<small class="vi">Ver ' + pl(e.items.length, "item", "itens") + "</small>" : "") + '</span><span class="n v">' + R(e.amount) + "</span></button></li>";
     }).join("") + "</ul>";
   }
   function itensHTML(v) {
@@ -165,7 +165,7 @@
     var h = v.expenses.filter(function (e) { return e.items.length; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; }).map(function (e) {
       var tudo = liso(e.desc + " " + nome(v, e.payer)).indexOf(q) > -1, a = e.items.filter(function (i) { return tudo || liso(i.name).indexOf(q) > -1; }); if (!a.length) return "";
       a.forEach(function (i) { soma += i.total; n++; });
-      return '<details class="compra"' + (q ? " open" : "") + '><summary><span><b class="nm">' + esc(e.desc) + "</b><small>" + quando(e.date) + ", " + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + '<small class="vi">Visualizar ' + pl(a.length, "item comprado", "itens comprados") + '</small></span><b class="n">' + R(e.amount) + "</b></summary>" + listaItens(a) + "</details>";
+      return '<details class="compra"' + (q ? " open" : "") + '><summary><span><b class="nm">' + esc(e.desc) + "</b><small>" + quando(e.date) + ", " + esc(nome(v, e.payer)) + " pagou</small>" + selo(e) + dividem(v, e) + '<small class="vi">Visualizar ' + pl(a.length, "item comprado", "itens comprados") + '</small></span><b class="n">' + R(e.amount) + "</b></summary>" + listaItens(a) + "</details>";
     }).join("");
     return h ? '<p class="s" style="margin:14px 0 20px">' + pl(n, "item", "itens") + ", " + R(soma) + "</p>" + h : '<p class="s" style="margin-top:14px">Nenhum item com essa busca.</p>';
   }
@@ -197,11 +197,17 @@
 
   function pega(f, sel, fn) { [].forEach.call(f.querySelectorAll(sel), fn); }
   function editaGasto(id, ler) {
-    var v = V(), e = id ? acha(v.expenses, id) : null, c = e ? e.cat : "merc", modo = e ? (Array.isArray(e.parts) ? "esc" : e.parts || "todos") : "todos", mexeu = !!e;
+    var v = V(), e = id ? acha(v.expenses, id) : null, c = e ? e.cat : "merc", beb = !!e && e.parts === "beb", mexeu = !!e;
     var its = e ? e.items.map(function (i) { return Object.assign({}, i); }) : [], chave = e ? e.key : "", lendo = false;
     /* usa: "caixa" desconta do caixa primeiro; "bolso" não mexe nele */
     var usa = e ? (e.fund || !N.cobre(v, 1, id) ? "caixa" : "bolso") : "caixa", mexeuUsa = !!e;
-    var sel = {}; (e ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
+    var sel = {}; (e && !beb ? N.quemDivide(v, e) : v.people).forEach(function (p) { sel[p.id] = 1; });
+    var turmas = N.turmas(v), solo = {}; turmas.forEach(function (t) { if (t.livre) t.ps.forEach(function (p) { solo[p.id] = 1; }); });
+    function dentro(t) { return t.ps.filter(function (p) { return sel[p.id]; }).length; }
+    /* det: lista pessoa por pessoa aberta */
+    var det = turmas.some(function (t) { var n = dentro(t); return n && n < t.ps.length; });
+    function ids() { return v.people.filter(function (p) { return sel[p.id] && (det || !solo[p.id]) && (!beb || p.drinks && !p.kid); }).map(function (p) { return p.id; }); }
+    function todos() { return v.people.every(function (p) { return sel[p.id] || solo[p.id]; }); }
     var ult = v.people.some(function (p) { return p.id === ui.pagou && !p.kid; }) ? ui.pagou : "", quem = v.people.filter(function (p) { return !p.kid || e && p.id === e.payer; });
     var f = abre(e ? "Editar gasto" : "Novo gasto",
       '<div class="ler"><b>Nota fiscal</b><p class="s">O QR Code fica no fim da nota e traz a lista exata.</p><div id="cam" hidden><video id="vid" playsinline muted></video><p>Encha o quadro com o QR Code e segure firme</p><button type="button" class="b" id="camx">Fechar câmera</button></div><button type="button" class="b p w" id="nqr">' + ic("qr") + 'Ler QR Code</button><div class="linha"><label class="b">Tirar foto<input type="file" id="nf1" accept="image/*" capture="environment"></label><label class="b">Galeria<input type="file" id="nf2" accept="image/*" multiple></label><button type="button" class="b" id="ncola">Colar texto</button></div><div id="ncx" hidden><label class="f">Texto da nota<textarea id="ntx" rows="4"></textarea></label><div class="linha"><button type="button" class="b p" id="nok">Ler texto</button></div></div><div id="nst" class="s" role="status"></div></div>' +
@@ -210,7 +216,7 @@
       '<label class="f">Quem pagou<select class="campo" id="gp">' + (e || ult ? "" : '<option value="">Escolha</option>') + opts(quem.map(function (p) { return [p.id, p.name]; }), e ? e.payer : ult) + "</select></label>" +
       '<div class="f">Tipo<div class="chips" role="radiogroup" aria-label="Tipo" id="gc"></div></div>' +
       '<div class="f">De onde saiu o dinheiro<div class="chips" role="radiogroup" aria-label="De onde saiu o dinheiro" id="gorigem"></div><small id="gx" role="status"></small></div>' +
-      '<div class="f" id="gdv">Dividir o gasto pessoal entre<div class="chips" role="radiogroup" aria-label="Dividir entre" id="gm"></div><div id="gq2"></div></div>' +
+      '<div class="f" id="gdv">Quem participou<p class="s">Toque em quem não estava para tirar da divisão.</p><div class="chips pres" role="group" aria-label="Quem participou" id="gm"></div><small id="gpr" role="status"></small><div class="chips" id="gq3"></div><div id="gq2"></div></div>' +
       '<label class="f">Data<input class="campo" id="gt" type="date" value="' + (e ? e.date : N.hoje()) + '"></label>' +
       '<div class="f">Itens comprados<p class="s" id="gaj" hidden>Alguém pegou algo para si? Em "Para quem", escolha a pessoa: o item sai do caixa e fica só na conta dela. O × tira o item da nota e desconta do valor.</p><div id="gi"></div><small id="gs"></small><div class="linha"><button type="button" class="b" id="gmais">Adicionar item</button></div></div>' +
       bot(e ? "Salvar gasto" : "Adicionar gasto", e ? '<button type="button" class="b d" id="gdel">Excluir gasto</button>' : ""),
@@ -222,14 +228,13 @@
         if (!p) return erro(f, "Escolha quem pagou.", $("gp"));
         if (!t) return erro(f, "Escolha a data.", $("gt"));
         var prop = proprios(); if (prop < 0 || prop > a) return erro(f, "Os itens marcados para uma pessoa somam mais que o valor do gasto. Confira o valor.", $("ga"));
-        var fund = usa === "caixa" ? N.cobre(v, a - prop, id) : 0, ids = v.people.filter(function (p) { return sel[p.id]; }).map(function (p) { return p.id; });
+        var fund = usa === "caixa" ? N.cobre(v, a - prop, id) : 0, quais = ids();
         if (fund < a - prop) {
-          if (modo === "beb" && !v.people.some(function (p) { return p.drinks && !p.kid; })) return erro(f, "Ninguém está marcado como quem bebe. Ajuste em Grupo.");
-          if (modo === "esc" && !ids.length) return erro(f, "Escolha pelo menos uma pessoa para dividir.");
+          if (!quais.length) return erro(f, beb ? "Ninguém que participou está marcado como quem bebe. Ajuste em Grupo." : "Escolha quem participou.");
         }
         var itens = its.filter(function (i) { return i.name.trim() || i.total; });
         for (var k = 0; k < itens.length; k++) if (!itens[k].name.trim() || isNaN(itens[k].total)) return erro(f, "Confira o nome e o valor do item " + (itens[k].name.trim() || k + 1) + ".");
-        var o = { amount: a, desc: d, payer: p, date: t, cat: c, fund: fund, parts: modo === "todos" || !ids.length && modo === "esc" ? null : modo === "beb" ? "beb" : ids, items: N.limpaItens(itens), key: chave };
+        var o = { amount: a, desc: d, payer: p, date: t, cat: c, fund: fund, parts: todos() || !quais.length ? (beb ? "beb" : null) : quais, items: N.limpaItens(itens), key: chave };
         ui.pagou = p; folha.close();
         muda(function (v) { if (e) Object.assign(acha(v.expenses, id), o); else v.expenses.push(Object.assign({ id: N.uid(), created: Date.now() }, o)); },
           (e ? "Gasto salvo. " : "") + (fund === a - prop && fund ? "Saldo do caixa: " + R(N.caixa(v).saldo + (e ? e.fund : 0) - fund) : fund ? R(a - prop - fund) + " viraram gasto pessoal de " + nome(v, p) : R(a) + ", gasto pessoal de " + nome(v, p)));
@@ -243,15 +248,25 @@
       var tudo = N.centavos($("ga").value) || 0, prop = proprios(), a = Math.max(0, tudo - prop), livre = N.cobre(v, 1e12, id), fund = usa === "caixa" ? Math.min(a, livre) : 0, p = $("gp").value ? nome(v, $("gp").value) : "quem pagou";
       $("gx").textContent = (!a && prop ? "O caixa não muda." : usa === "bolso" ? "O caixa não muda. " + (a ? R(a) : "O valor") + " entra na divisão." : !livre ? "O caixa está zerado. Vira gasto pessoal de " + p + " e entra na divisão." : !a ? "O caixa tem " + R(livre) + "." : fund === a ? R(a) + " saem do caixa, que fica com " + R(livre - a) + "." : R(fund) + " saem do caixa, que zera. " + R(a - fund) + " viram gasto pessoal de " + p + " e entram na divisão.") + (prop ? " " + R(prop) + " ficam só na conta de quem pegou os itens." : "");
       $("gdv").hidden = tudo > 0 && fund === a;
+      var q = ids(), d = N.dividir(v, { amount: a - fund, fund: 0, items: [], parts: q }), n = Object.keys(d).filter(function (k) { return d[k]; }), fora = turmas.filter(function (t) { return !t.livre && !dentro(t); }).map(function (t) { return t.name; });
+      $("gpr").textContent = !q.length ? "Ninguém escolhido." : (a > fund ? (n.length === 1 ? "Fica tudo com " + nome(v, n[0]) + "." : "Dividido por " + n.length + " pessoas, até " + R(Math.max.apply(null, n.map(function (k) { return d[k]; }))) + " para cada.") : "") + (fora.length ? " Fora: " + lista(fora) + "." : "");
     }
     function proprios() { return its.reduce(function (s, i) { return s + (i.who && i.total || 0); }, 0); }
     function pinta() {
-      radios("gc", CATS, c, function (k) { c = k; if (!mexeu) modo = k === "beb" ? "beb" : "todos"; if (!mexeuUsa) usa = k === "merc" || k === "beb" ? "caixa" : "bolso"; pinta(); });
+      radios("gc", CATS, c, function (k) { c = k; if (!mexeu) beb = k === "beb"; if (!mexeuUsa) usa = k === "merc" || k === "beb" ? "caixa" : "bolso"; pinta(); });
       radios("gorigem", [["caixa", "Dinheiro do caixa"], ["bolso", "Gasto pessoal"]], usa, function (k) { usa = k; mexeuUsa = true; pinta(); });
-      radios("gm", [["todos", "Todos"], ["beb", "Quem bebe"], ["esc", "Escolher pessoas"]], modo, function (k) { modo = k; mexeu = true; pinta(); });
-      $("gq2").innerHTML = modo === "esc" ? '<div class="chips">' + v.people.map(function (p) { return '<button type="button" class="chip" aria-pressed="' + !!sel[p.id] + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>"; }).join("") + "</div>" : "";
-      pega($("gq2"), "[data-p]", function (b) { b.onclick = function () { sel[b.dataset.p] = !sel[b.dataset.p]; b.setAttribute("aria-pressed", sel[b.dataset.p]); }; });
+      quemEstava();
       origem();
+    }
+    function botao(k, val, on, r) { return '<button type="button" class="chip" aria-pressed="' + !!on + '" data-' + k + '="' + esc(val) + '">' + r + "</button>"; }
+    function quemEstava() {
+      $("gm").innerHTML = turmas.map(function (t, i) { var n = dentro(t), fam = t.ps.length > 1; return t.livre ? "" : botao("f", i, n, esc((fam && !/^família /i.test(t.name) ? "Família " : "") + t.name) + (n && n < t.ps.length ? " (" + n + " de " + t.ps.length + ")" : "")); }).join("");
+      $("gq3").innerHTML = botao("o", "beb", beb, "Só quem bebe") + (turmas.some(function (t) { return t.ps.length > 1; }) ? botao("o", "det", det, "Pessoa por pessoa") : "");
+      $("gq2").innerHTML = det ? '<div class="chips pres">' + v.people.map(function (p) { return botao("p", p.id, sel[p.id], esc(p.name)); }).join("") + "</div>" : "";
+      function liga(alvo, k, fn) { pega($(alvo), "[data-" + k + "]", function (b) { b.onclick = function () { fn(b.dataset[k]); mexeu = true; quemEstava(); origem(); pega($(alvo), "[data-" + k + "]", function (x) { if (x.dataset[k] === b.dataset[k]) x.focus(); }); }; }); }
+      liga("gm", "f", function (i) { var n = dentro(turmas[i]) < turmas[i].ps.length; turmas[i].ps.forEach(function (p) { sel[p.id] = n; }); });
+      liga("gq3", "o", function (o) { if (o === "beb") beb = !beb; else det = !det; });
+      liga("gq2", "p", function (p) { sel[p] = !sel[p]; });
     }
     function somaItens() {
       var s = its.reduce(function (a, i) { return a + (i.total || 0); }, 0), a = N.centavos($("ga").value) || 0, d = a - s;
@@ -377,10 +392,19 @@
   }
 
   /* ---------- Detalhe da compra e conta de cada pessoa ---------- */
+  /* Linha curta da lista de gastos: quem divide e quem ficou fora. */
+  function dividem(v, e) {
+    if (!N.partes(e).resto) return ""; var q = N.presenca(v, e);
+    return '<small class="div">' + (q.fora.length ? "<b>Dividem:</b> " + esc(lista(q.dentro)) + '</small><small class="div fora"><b>Fora:</b> ' + esc(lista(q.fora)) : "<b>Dividem:</b> todos") + "</small>";
+  }
+  function quemDivideHTML(v, e) {
+    var q = N.presenca(v, e);
+    return '<h2 class="h">Quem divide este gasto</h2><ul class="turmas">' + q.dentro.map(function (n) { return '<li><i class="av" aria-hidden="true">' + ini(n) + "</i><span><b>" + esc(n) + "</b><small>" + pl(q.n[n], "pessoa", "pessoas") + '</small></span><b class="n neg">' + R(q.val[n]) + "</b></li>"; }).join("") + q.fora.map(function (n) { return '<li class="fora"><i class="av" aria-hidden="true">' + ini(n) + "</i><span><b>" + esc(n) + "</b></span><small>Não entrou</small></li>"; }).join("") + "</ul>";
+  }
   function verGasto(id) {
     var v = V(), e = acha(v.expenses, id), p = N.partes(e), d = N.dividir(v, Object.assign({}, e, { amount: e.amount - p.proprio, items: [] })), n = Object.keys(d).filter(function (k) { return d[k]; }), par = n.length ? Math.max.apply(null, n.map(function (k) { return d[k]; })) : 0;
     function l(cls, r, val) { return '<p class="lin"><span class="selo ' + cls + '">' + esc(r) + '</span><b class="n">' + R(val) + "</b></p>"; }
-    abre(e.desc, '<p class="total n">' + R(e.amount) + '</p><p class="s">' + esc(nome(v, e.payer)) + " pagou, " + quando(e.date).toLowerCase() + ", " + cat(e.cat).toLowerCase() + '</p><div class="nota">' + (p.fundo ? l("fundo", "Caixa", p.fundo) : "") + (p.resto ? l("pessoal", "Pessoal", p.resto) + '<p class="s">' + (n.length === 1 ? "Fica só para " + esc(nome(v, n[0])) + "." : "Dividido entre " + n.length + " pessoas, até " + R(par) + " para cada.") + "</p>" : "") + Object.keys(p.donos).map(function (k) { return l("pessoal", "Só de " + nome(v, k), p.donos[k]); }).join("") + (p.fundo === e.amount ? '<p class="s">Saiu tudo do caixa. Não precisa dividir.</p>' : "") + "</div>" +
+    abre(e.desc, '<p class="total n">' + R(e.amount) + '</p><p class="s">' + esc(nome(v, e.payer)) + " pagou, " + quando(e.date).toLowerCase() + ", " + cat(e.cat).toLowerCase() + '</p><div class="nota">' + (p.fundo ? l("fundo", "Caixa", p.fundo) : "") + (p.resto ? l("pessoal", "Pessoal", p.resto) + '<p class="s">' + (n.length === 1 ? "Fica só para " + esc(nome(v, n[0])) + "." : "Dividido entre " + n.length + " pessoas, até " + R(par) + " para cada.") + "</p>" : "") + Object.keys(p.donos).map(function (k) { return l("pessoal", "Só de " + nome(v, k), p.donos[k]); }).join("") + (p.fundo === e.amount ? '<p class="s">Saiu tudo do caixa. Não precisa dividir.</p>' : "") + "</div>" + (p.resto ? quemDivideHTML(v, e) : "") +
       (e.items.length ? '<h2 style="margin-top:26px">' + pl(e.items.length, "item comprado", "itens comprados") + "</h2>" + listaItens(e.items) : '<p class="s" style="margin-top:18px">Esta compra não tem lista de itens.</p>') + '<div class="linha fixa"><button type="button" class="b w" data-act="gasto" data-id="' + esc(id) + '">Editar gasto</button></div>');
   }
   function perfil(id) {

@@ -36,14 +36,25 @@
       f(17, BRANCO, true); d.text(lim(R(val)), x + 4.5, yy + 15); f(8.5, BRANCO); d.text(lim(obs), x + 4.5, yy + 21);
     }
     /* linha de gasto: nome e detalhe à esquerda, valor à direita, botão de itens embaixo */
-    function linha(tit, det, val, cor, id, qtd) {
-      var h = qtd ? 19 : 12.5; if (cabe(h)) y += 2;
+    /* Etiquetas de quem divide: laranja com a parte de cada família; cinza para quem ficou fora. */
+    function etiquetas(e) {
+      var q = N.presenca(v, e), a = !q.fora.length && q.dentro.length > 8 ? [["Todos do grupo", 1]] : q.dentro.map(function (n) { return [n + "  " + R(q.val[n]), 1]; }).concat(q.fora.map(function (n) { return [n + " não entrou", 0]; }));
+      f(9, TINTA, true); var x = M + d.getTextWidth("Dividem:") + 2.5, l = 0;
+      a.forEach(function (t) { t[0] = corta(t[0], L - 30); var w = d.getTextWidth(t[0]) + 5; if (x + w > W - M) { x = M; l++; } t.push(x, l, w); x += w + 2; });
+      a.h = (l + 1) * 6.8; return a;
+    }
+    function linha(tit, det, val, cor, id, qtd, et) {
+      var eh = et ? et.h + 1 : 0, h = (qtd ? 19 : 12.5) + eh; if (cabe(h)) y += 2;
       f(11, TINTA, true); d.text(corta(tit, L - 34), M, y + 5.4); f(11, cor || TINTA, true); dir(val, W - M, y + 5.4);
       f(9, CINZA); d.text(corta(det, L), M, y + 9.8);
+      if (et) {
+        f(9, TINTA, true); d.text("Dividem:", M, y + 15.7);
+        et.forEach(function (t) { var yy = y + 11.8 + t[3] * 6.8; d.setFillColor.apply(d, t[1] ? [253, 232, 221] : [238, 240, 241]).roundedRect(t[2], yy, t[4], 5.6, 2.2, 2.2, "F"); f(9, t[1] ? PS : CINZA, true); d.text(t[0], t[2] + 2.5, yy + 3.9); });
+      }
       if (qtd) {
         var t = "Visualizar " + (qtd === 1 ? "1 item comprado" : qtd + " itens comprados"); f(9, CX, true); var w = d.getTextWidth(t) + 7;
-        d.setDrawColor(CX[0], CX[1], CX[2]).setLineWidth(.3).roundedRect(M, y + 11.6, w, 5.6, 2.8, 2.8, "S"); d.text(t, M + 3.5, y + 15.6);
-        links.push({ p: d.getCurrentPageInfo().pageNumber, y: y, h: h, x: M + w + 3, yt: y + 15.6, id: id });
+        d.setDrawColor(CX[0], CX[1], CX[2]).setLineWidth(.3).roundedRect(M, y + eh + 11.6, w, 5.6, 2.8, 2.8, "S"); d.text(t, M + 3.5, y + eh + 15.6);
+        links.push({ p: d.getCurrentPageInfo().pageNumber, y: y, h: h, x: M + w + 3, yt: y + eh + 15.6, id: id });
       }
       y += h; d.setDrawColor(LINHA[0], LINHA[1], LINHA[2]).setLineWidth(.25).line(M, y, W - M, y);
     }
@@ -84,10 +95,10 @@
       if (cx.length) { cx.forEach(function (e) { linha(e.desc, data(e.date) + ", " + nome(e.payer) + " pagou" + (e.fund < e.amount ? ". Parte de uma compra de " + R(e.amount) : ""), R(e.fund), CX, e.id, e.items.length); }); total("Total do caixa", R(c.sai), CX); }
       else { f(10.5, TINTA); d.text("Nenhum gasto saiu do caixa.", M, y + 5); y += 8; }
       titulo("Gastos pessoais", "Pagos do bolso de alguém. São divididos entre o grupo, ou ficam na conta de quem pegou o item.", PS, 44);
-      if (ps.length) { ps.forEach(function (g) { var e = g[0]; linha(g[3] + e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + g[2] + (g[1] < e.amount ? ". Parte de " + R(e.amount) : ""), R(g[1]), PS, e.id, e.items.length); }); total("Total de gastos pessoais", R(pess), PS); }
+      if (ps.length) { ps.forEach(function (g) { var e = g[0]; linha(g[3] + e.desc, data(e.date) + ", " + nome(e.payer) + " pagou, " + g[2] + (g[1] < e.amount ? ". Parte de " + R(e.amount) : ""), R(g[1]), PS, e.id, e.items.length, g[3] ? null : etiquetas(e)); }); total("Total de gastos pessoais", R(pess), PS); }
       else { f(10.5, TINTA); d.text("Nenhum até agora.", M, y + 5); y += 8; }
     }
-    function entre(e) { var r = N.dividir(v, Object.assign({}, e, { amount: e.amount - N.partes(e).proprio, items: [] })), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n; }
+    function entre(e) { var r = N.dividir(v, Object.assign({}, e, { amount: e.amount - N.partes(e).proprio, items: [] })), n = Object.keys(r).filter(function (k) { return r[k]; }).length; return n === 1 ? "só de 1 pessoa" : "dividido por " + n + " pessoas"; }
     function divisao() {
       if (!so) nova(), y -= 8;
       var ps = N.perfis(v).sort(function (a, b) { return b.net - a.net; }), ts = N.acerto(v);

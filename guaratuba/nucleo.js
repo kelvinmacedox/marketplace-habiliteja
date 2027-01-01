@@ -57,6 +57,19 @@
     if (e.parts === "beb") return v.people.filter(function (p) { return p.drinks && !p.kid; });
     return v.people;
   }
+  /* Famílias e pessoas sozinhas, na ordem do grupo. "livre": só crianças que não pagam. */
+  function turmas(v) {
+    var m = {}, r = [];
+    v.people.forEach(function (p) { var k = unidade(v, p.id); if (!m[k]) r.push(m[k] = { ps: [] }); m[k].ps.push(p); });
+    r.forEach(function (t) { var c = t.ps.filter(function (p) { return p.pays; })[0]; t.name = (c || t.ps[0]).name; if (!c && t.ps.length > 1) t.name = t.ps[0].group.trim(); t.livre = t.ps.every(function (p) { return p.kid && !v.kidShare; }); });
+    return r;
+  }
+  /* Quem participou do gasto: famílias dentro e fora; "val" é a parte de cada uma no que foi dividido. */
+  function presenca(v, e) {
+    var d = quemDivide(v, e), r = { dentro: [], fora: [], val: {}, n: {} }, q = e.parts === undefined ? {} : dividir(v, { amount: partes(e).resto, fund: 0, items: [], parts: e.parts });
+    turmas(v).forEach(function (t) { var n = t.ps.filter(function (p) { return d.indexOf(p) > -1; }).length; r.n[t.name] = n; r.val[t.name] = t.ps.reduce(function (a, p) { return a + (q[p.id] || 0); }, 0); if (t.livre && !r.val[t.name]) return; if (n || !t.livre) r[n ? "dentro" : "fora"].push(t.name); });
+    return r;
+  }
   /* Divide a parte fora do caixa em centavos inteiros: a soma é sempre igual ao total. */
   function dividir(v, e) {
     var pt = partes(e), val = pt.resto, ps = quemDivide(v, e); if (!ps.length) ps = v.people;
@@ -214,6 +227,6 @@
       moves: t.moves.map(function (m) { return { id: txt(m.id, uid()), from: quem(m.from), to: quem(m.to), amount: valor(m.amount), date: data(m.date, a) }; }) };
   }
 
-  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
+  g.NUCLEO = { CAIXA_INICIAL: CAIXA_INICIAL, uid: uid, hoje: hoje, dia: dia, soma: soma, entre: entre, dias: dias, centavos: centavos, pessoa: pessoa, deposito: deposito, novaViagem: novaViagem, caixa: caixa, cobre: cobre, quemDivide: quemDivide, turmas: turmas, presenca: presenca, partes: partes, usado: usado, igual: igual, lerFamilias: lerFamilias, montaFamilias: montaFamilias, dividir: dividir, unidade: unidade, saldos: saldos, pagadores: pagadores, acerto: acerto, extrato: extrato, perfis: perfis, limpaItens: limpaItens, lerBackup: lerBackup };
 })(typeof self !== "undefined" ? self : globalThis);
 if (typeof module !== "undefined") module.exports = globalThis.NUCLEO;
